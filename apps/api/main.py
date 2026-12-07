@@ -1,0 +1,200 @@
+from __future__ import annotations
+
+import json
+import uuid
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import psycopg
+import redis.asyncio as aioredis
+from arq import create_pool
+from arq.connections import RedisSettings
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel
+
+from apps.config import s3_client, settings
+
+ALLOWED_EXTS = {".wav", ".mp3", ".m4a", ".flac", ".ogg"}
+INDEX_HTML = Path(__file__).resolve().parent / "static" / "index.html"
+
+SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS jobs (
+    id TEXT PRIMARY KEY,
+    status TEXT NOT NULL,
+    progress INTEGER NOT NULL DEFAULT 0,
+    input_key TEXT NOT NULL,
+    output_key TEXT NOT NULL,
+    error TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+"""
+
+
+from botocore.exceptions import ClientError
+
+
+def _init_db() -> None:
+    # shortcut: inline DDL on startup for MVP; switch to Alembic migrations before production schema changes.
+    with psycopg.connect(settings.database_url, autocommit=True) as conn:
+        conn.execute(SCHEMA_SQL)
+
+
+def _init_storage() -> None:
+    s3 = s3_client()
+    try:
+        s3.head_bucket(Bucket=settings.s3_bucket)
+    except ClientError:
+        s3.create_bucket(Bucket=settings.s3_bucket)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    _init_db()
+    _init_storage()
+    app.state.arq = await create_pool(RedisSettings.from_dsn(settings.redis_url))
+    app.state.redis = aioredis.from_url(settings.redis_url, decode_responses=True)
+    try:
+        yield
+    finally:
+        await app.state.arq.close()
+        await app.state.redis.aclose()
+
+
+app = FastAPI(title="Audio Cleanser API", lifespan=lifespan)
+
+cors_origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_origins,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
+
+
+class CreateJobRequest(BaseModel):
+    filename: str
+
+
+@app.get("/", include_in_schema=False)
+async def index() -> FileResponse:
+    return FileResponse(INDEX_HTML)
+
+
+@app.get("/health")
+async def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.post("/jobs")
+async def create_job(req: CreateJobRequest) -> dict[str, str]:
+    ext = Path(req.filename).suffix.lower()
+    if ext not in ALLOWED_EXTS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported extension '{ext}'. Allowed: {sorted(ALLOWED_EXTS)}",
+        )
+
+    job_id = str(uuid.uuid4())
+    input_key = f"jobs/{job_id}/input{ext}"
+    output_key = f"jobs/{job_id}/enhanced.wav"
+
+    with psycopg.connect(settings.database_url, autocommit=True) as conn:
+        conn.execute(
+            "INSERT INTO jobs (id, status, progress, input_key, output_key) VALUES (%s, %s, 0, %s, %s)",
+            (job_id, "PENDING_UPLOAD", input_key, output_key),
+        )
+
+    upload_url = s3_client(public=True).generate_presigned_url(
+        "put_object",
+        Params={"Bucket": settings.s3_bucket, "Key": input_key},
+        ExpiresIn=900,
+    )
+    return {
+        "job_id": job_id,
+        "upload_url": upload_url,
+        "input_key": input_key,
+        "output_key": output_key,
+    }
+
+
+@app.post("/jobs/{job_id}/start")
+async def start_job(job_id: str) -> dict[str, str]:
+    with psycopg.connect(settings.database_url, autocommit=True) as conn:
+        row = conn.execute(
+            "SELECT input_key, output_key FROM jobs WHERE id = %s",
+            (job_id,),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Job not found")
+
+        input_key, output_key = row
+        try:
+            head = s3_client().head_object(Bucket=settings.s3_bucket, Key=input_key)
+        except ClientError as exc:
+            raise HTTPException(status_code=400, detail="Input file has not been uploaded") from exc
+
+        size = int(head.get("ContentLength", 0))
+        if size <= 0:
+            raise HTTPException(status_code=400, detail="Uploaded file is empty")
+        if size > settings.max_upload_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File size ({size} bytes) exceeds limit ({settings.max_upload_bytes} bytes)",
+            )
+
+        conn.execute(
+            "UPDATE jobs SET status = 'QUEUED', updated_at = NOW() WHERE id = %s",
+            (job_id,),
+        )
+
+    await app.state.arq.enqueue_job("process_audio_job", job_id, input_key, output_key)
+    return {"job_id": job_id, "status": "QUEUED"}
+
+
+@app.get("/jobs/{job_id}")
+async def get_job(job_id: str) -> dict[str, object]:
+    with psycopg.connect(settings.database_url) as conn:
+        row = conn.execute(
+            "SELECT id, status, progress, output_key, error FROM jobs WHERE id = %s",
+            (job_id,),
+        ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    _, status, progress, output_key, error = row
+    payload: dict[str, object] = {
+        "job_id": job_id,
+        "status": status,
+        "progress": progress,
+        "error": error,
+    }
+    if status == "COMPLETED":
+        payload["download_url"] = s3_client(public=True).generate_presigned_url(
+            "get_object",
+            Params={"Bucket": settings.s3_bucket, "Key": output_key},
+            ExpiresIn=3600,
+        )
+    return payload
+
+
+@app.get("/jobs/{job_id}/events")
+async def stream_job_events(job_id: str) -> StreamingResponse:
+    async def event_stream():
+        pubsub = app.state.redis.pubsub()
+        await pubsub.subscribe(f"job:{job_id}")
+        try:
+            async for msg in pubsub.listen():
+                if msg["type"] != "message":
+                    continue
+                yield f"data: {msg['data']}\n\n"
+                data = json.loads(msg["data"])
+                if data.get("status") in {"COMPLETED", "FAILED"}:
+                    break
+        finally:
+            await pubsub.unsubscribe(f"job:{job_id}")
+            await pubsub.aclose()
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream")

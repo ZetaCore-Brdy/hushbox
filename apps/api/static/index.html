@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Audio Cleanser — A/B Speech Enhancer</title>
+  <style>
+    :root {
+      --bg-light: #f6f7f9;
+      --bg-dark: #0e1116;
+      --surface-light: #ffffff;
+      --surface-dark: #161b22;
+      --surface-alt-light: #eef1f5;
+      --surface-alt-dark: #1f2630;
+      --border-light: #d8dee6;
+      --border-dark: #2c3542;
+      --text-light: #121721;
+      --text-dark: #edf2f7;
+      --muted-light: #596577;
+      --muted-dark: #94a3b8;
+      --accent-light: #0f62fe;
+      --accent-dark: #4f9cff;
+      --accent-fg-light: #ffffff;
+      --accent-fg-dark: #071324;
+      --enh-light: #0d9488;
+      --enh-dark: #2dd4bf;
+      --err-light: #c81e1e;
+      --err-dark: #f87171;
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-alt: var(--surface-alt-light);
+      --border: var(--border-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --accent: var(--accent-light);
+      --accent-fg: var(--accent-fg-light);
+      --enh: var(--enh-light);
+      --err: var(--err-light);
+
+      color-scheme: light dark;
+      accent-color: var(--accent);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-alt: var(--surface-alt-dark);
+        --border: var(--border-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --accent: var(--accent-dark);
+        --accent-fg: var(--accent-fg-dark);
+        --enh: var(--enh-dark);
+        --err: var(--err-dark);
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-alt: light-dark(var(--surface-alt-light), var(--surface-alt-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+        --accent-fg: light-dark(var(--accent-fg-light), var(--accent-fg-dark));
+        --enh: light-dark(var(--enh-light), var(--enh-dark));
+        --err: light-dark(var(--err-light), var(--err-dark));
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100svh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 1.5rem;
+    }
+
+    main {
+      width: min(100%, 660px);
+      display: grid;
+      gap: 1.25rem;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.45rem;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      margin: 0.35rem 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.25rem;
+    }
+
+    .dropzone {
+      position: relative;
+      display: grid;
+      place-items: center;
+      gap: 0.45rem;
+      text-align: center;
+      padding: 2.25rem 1.25rem;
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      background: var(--surface-alt);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover,
+    .dropzone:has(input:focus-visible) {
+      border-color: var(--accent);
+    }
+
+    .dropzone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .dropzone strong { font-size: 1rem; }
+    .dropzone span { font-size: 0.85rem; color: var(--muted); }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.75rem;
+      margin-bottom: 0.55rem;
+      font-size: 0.9rem;
+    }
+
+    .status-row .file-meta {
+      color: var(--muted);
+      font-size: 0.82rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .error-text {
+      color: var(--err);
+      font-size: 0.9rem;
+      margin: 0.6rem 0 0;
+    }
+
+    /* Native <progress> with custom track/fill + indeterminate cqi animation */
+    progress {
+      appearance: none;
+      border: 0 solid;
+      overflow: clip;
+      display: block;
+      inline-size: 100%;
+      block-size: 8px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      container-type: inline-size;
+      --progress-bar-indeterminate-size: 32%;
+      --progress-bar-indeterminate-animation-duration: 1.4s;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      progress {
+        --progress-bar-indeterminate-animation-duration: 8s;
+      }
+    }
+
+    progress:indeterminate {
+      --progress-bar-animation: progress-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear;
+    }
+
+    progress::-webkit-progress-bar {
+      background: transparent;
+    }
+
+    progress::-webkit-progress-value {
+      background: var(--accent);
+      border-radius: 999px;
+      transition: inline-size 0.25s ease;
+      animation: var(--progress-bar-animation, revert-rule);
+    }
+
+    progress::-moz-progress-bar {
+      background: var(--accent);
+      border-radius: 999px;
+      transition: inline-size 0.25s ease;
+      animation: var(--progress-bar-animation, revert-rule);
+    }
+
+    @keyframes progress-indeterminate {
+      from, to {
+        inline-size: var(--progress-bar-indeterminate-size);
+        margin-right: auto;
+      }
+      from { translate: -100%; }
+      to { translate: 100cqi; }
+    }
+
+    /* A/B Player */
+    .player {
+      display: grid;
+      gap: 1rem;
+    }
+
+    .ab-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .segmented {
+      display: inline-grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .segmented button {
+      border: 0;
+      border-radius: 7px;
+      padding: 0.45rem 0.95rem;
+      font: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .segmented button[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
+    }
+
+    .segmented button[data-mode="enhanced"][aria-pressed="true"] {
+      color: var(--enh);
+    }
+
+    .waveform-wrap {
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-alt);
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 112px;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 0.5rem 0.95rem;
+      font: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-fg);
+    }
+
+    .btn:focus-visible,
+    .segmented button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .time {
+      font-variant-numeric: tabular-nums;
+      font-size: 0.84rem;
+      color: var(--muted);
+      min-width: 84px;
+      text-align: right;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    @supports not (accent-color: auto) {
+      input[type="range"] {
+        appearance: none;
+        background: transparent;
+      }
+      input[type="range"]::-webkit-slider-runnable-track {
+        height: 6px;
+        border-radius: 999px;
+        background: linear-gradient(to right, var(--accent) var(--progress, 0%), var(--border) var(--progress, 0%));
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        appearance: none;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--accent);
+        margin-top: -4px;
+      }
+    }
+
+    .hint {
+      margin: 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Audio Cleanser</h1>
+      <p>DeepFilterNet 3 · 48 kHz OLA Pipeline · -16 LUFS Mastering</p>
+    </header>
+
+    <section class="card">
+      <label class="dropzone" id="dropzone">
+        <input id="file-input" type="file" accept=".wav,.mp3,.m4a,.flac,.ogg,audio/*">
+        <strong>Drop an audio file here or click to browse</strong>
+        <span>WAV, MP3, M4A, FLAC, or OGG (up to 100 MB)</span>
+      </label>
+    </section>
+
+    <section class="card" id="status-card" hidden>
+      <div class="status-row">
+        <strong id="status-text" role="status" aria-live="polite">Preparing…</strong>
+        <span class="file-meta" id="file-meta"></span>
+      </div>
+      <progress id="job-progress" max="100" aria-labelledby="status-text"></progress>
+      <p class="error-text" id="error-text" role="alert" hidden></p>
+    </section>
+
+    <section class="card player" id="player-card" hidden>
+      <div class="ab-header">
+        <div class="segmented" role="group" aria-label="Audio comparison mode">
+          <button type="button" id="btn-raw" data-mode="raw" aria-pressed="false">Raw</button>
+          <button type="button" id="btn-enh" data-mode="enhanced" aria-pressed="true">Enhanced</button>
+        </div>
+        <a class="btn" id="download-link" download="enhanced.wav">Download WAV</a>
+      </div>
+
+      <div class="waveform-wrap" id="waveform-wrap" title="Click to seek">
+        <canvas id="waveform" width="620" height="112"></canvas>
+      </div>
+
+      <div class="controls">
+        <button type="button" class="btn primary" id="play-btn">Play</button>
+        <input type="range" id="scrubber" min="0" max="1000" value="0" aria-label="Playback position">
+        <span class="time" id="time-display">0:00 / 0:00</span>
+      </div>
+
+      <p class="hint">Shortcuts: <strong>Space</strong> Play/Pause · <strong>A</strong> toggle Raw / Enhanced</p>
+    </section>
+  </main>
+
+  <script>
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("file-input");
+    const statusCard = document.getElementById("status-card");
+    const statusText = document.getElementById("status-text");
+    const fileMeta = document.getElementById("file-meta");
+    const progressEl = document.getElementById("job-progress");
+    const errorText = document.getElementById("error-text");
+    const playerCard = document.getElementById("player-card");
+    const btnRaw = document.getElementById("btn-raw");
+    const btnEnh = document.getElementById("btn-enh");
+    const downloadLink = document.getElementById("download-link");
+    const playBtn = document.getElementById("play-btn");
+    const scrubber = document.getElementById("scrubber");
+    const timeDisplay = document.getElementById("time-display");
+    const canvas = document.getElementById("waveform");
+    const ctx2d = canvas.getContext("2d");
+
+    const state = {
+      audioCtx: null,
+      rawBuffer: null,
+      enhBuffer: null,
+      rawPeaks: null,
+      enhPeaks: null,
+      rawSource: null,
+      enhSource: null,
+      rawGain: null,
+      enhGain: null,
+      mode: "enhanced",
+      playing: false,
+      startTime: 0,
+      offset: 0,
+      duration: 0,
+      rafId: null,
+      eventSource: null,
+    };
+
+    const fmtTime = (sec) => {
+      const s = Math.max(0, Math.floor(sec));
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    };
+
+    function setError(msg) {
+      errorText.textContent = msg;
+      errorText.hidden = false;
+      progressEl.value = 0;
+    }
+
+    function clearError() {
+      errorText.textContent = "";
+      errorText.hidden = true;
+    }
+
+    function stopPlayback(resetOffset = false) {
+      if (state.playing && state.audioCtx) {
+        state.offset = Math.min(state.duration, state.offset + (state.audioCtx.currentTime - state.startTime));
+      }
+      for (const node of [state.rawSource, state.enhSource]) {
+        if (node) {
+          try { node.stop(); } catch {}
+          node.disconnect();
+        }
+      }
+      state.rawSource = null;
+      state.enhSource = null;
+      state.playing = false;
+      if (resetOffset) state.offset = 0;
+      if (state.rafId) cancelAnimationFrame(state.rafId);
+      state.rafId = null;
+      playBtn.textContent = "Play";
+      renderPlayerUI();
+    }
+
+    function applyModeGains(instant = false) {
+      if (!state.audioCtx || !state.rawGain || !state.enhGain) return;
+      const now = state.audioCtx.currentTime;
+      const rawTarget = state.mode === "raw" ? 1 : 0;
+      const enhTarget = state.mode === "enhanced" ? 1 : 0;
+      if (instant) {
+        state.rawGain.gain.setValueAtTime(rawTarget, now);
+        state.enhGain.gain.setValueAtTime(enhTarget, now);
+      } else {
+        // 15ms crossfade avoids clicks when flipping Raw <-> Enhanced mid-speech.
+        state.rawGain.gain.cancelScheduledValues(now);
+        state.enhGain.gain.cancelScheduledValues(now);
+        state.rawGain.gain.setValueAtTime(state.rawGain.gain.value, now);
+        state.enhGain.gain.setValueAtTime(state.enhGain.gain.value, now);
+        state.rawGain.gain.linearRampToValueAtTime(rawTarget, now + 0.015);
+        state.enhGain.gain.linearRampToValueAtTime(enhTarget, now + 0.015);
+      }
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      btnRaw.setAttribute("aria-pressed", String(mode === "raw"));
+      btnEnh.setAttribute("aria-pressed", String(mode === "enhanced"));
+      applyModeGains(false);
+      drawWaveform(currentPosition());
+    }
+
+    function currentPosition() {
+      if (!state.playing || !state.audioCtx) return state.offset;
+      return Math.min(state.duration, state.offset + (state.audioCtx.currentTime - state.startTime));
+    }
+
+    async function startPlayback() {
+      if (!state.rawBuffer || !state.enhBuffer) return;
+      if (!state.audioCtx) {
+        state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (state.audioCtx.state === "suspended") {
+        await state.audioCtx.resume();
+      }
+      if (state.offset >= state.duration - 0.02) {
+        state.offset = 0;
+      }
+
+      const ac = state.audioCtx;
+      const rawSrc = ac.createBufferSource();
+      const enhSrc = ac.createBufferSource();
+      rawSrc.buffer = state.rawBuffer;
+      enhSrc.buffer = state.enhBuffer;
+
+      const rawGain = ac.createGain();
+      const enhGain = ac.createGain();
+      rawSrc.connect(rawGain).connect(ac.destination);
+      enhSrc.connect(enhGain).connect(ac.destination);
+
+      state.rawSource = rawSrc;
+      state.enhSource = enhSrc;
+      state.rawGain = rawGain;
+      state.enhGain = enhGain;
+      applyModeGains(true);
+
+      const when = ac.currentTime + 0.01;
+      rawSrc.start(when, state.offset);
+      enhSrc.start(when, state.offset);
+      state.startTime = when;
+      state.playing = true;
+      playBtn.textContent = "Pause";
+
+      enhSrc.onended = () => {
+        if (state.playing && currentPosition() >= state.duration - 0.05) {
+          stopPlayback(true);
+        }
+      };
+
+      const tick = () => {
+        if (!state.playing) return;
+        renderPlayerUI();
+        state.rafId = requestAnimationFrame(tick);
+      };
+      state.rafId = requestAnimationFrame(tick);
+    }
+
+    function seekTo(seconds) {
+      const wasPlaying = state.playing;
+      if (wasPlaying) stopPlayback(false);
+      state.offset = Math.max(0, Math.min(state.duration, seconds));
+      renderPlayerUI();
+      if (wasPlaying) startPlayback();
+    }
+
+    function extractPeaks(buffer, bins = 180) {
+      const ch = buffer.getChannelData(0);
+      const step = Math.max(1, Math.floor(ch.length / bins));
+      const peaks = new Float32Array(bins);
+      let maxVal = 0.001;
+      for (let i = 0; i < bins; i++) {
+        let peak = 0;
+        const start = i * step;
+        const end = Math.min(ch.length, start + step);
+        for (let j = start; j < end; j++) {
+          const v = Math.abs(ch[j]);
+          if (v > peak) peak = v;
+        }
+        peaks[i] = peak;
+        if (peak > maxVal) maxVal = peak;
+      }
+      for (let i = 0; i < bins; i++) peaks[i] /= maxVal;
+      return peaks;
+    }
+
+    function drawWaveform(posSec) {
+      const peaks = state.mode === "enhanced" ? state.enhPeaks : state.rawPeaks;
+      if (!peaks) return;
+
+      const styles = getComputedStyle(document.documentElement);
+      const activeColor = styles.getPropertyValue(state.mode === "enhanced" ? "--enh" : "--accent").trim();
+      const restColor = styles.getPropertyValue("--border").trim();
+
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth || 620;
+      const h = canvas.clientHeight || 112;
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+      }
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx2d.clearRect(0, 0, w, h);
+
+      const ratio = state.duration > 0 ? posSec / state.duration : 0;
+      const barW = w / peaks.length;
+      const mid = h / 2;
+
+      for (let i = 0; i < peaks.length; i++) {
+        const barH = Math.max(3, peaks[i] * (h - 20));
+        const x = i * barW;
+        ctx2d.fillStyle = (i / peaks.length) <= ratio ? activeColor : restColor;
+        ctx2d.fillRect(x + 0.5, mid - barH / 2, Math.max(1.5, barW - 1.5), barH);
+      }
+    }
+
+    function renderPlayerUI() {
+      const pos = currentPosition();
+      const frac = state.duration > 0 ? pos / state.duration : 0;
+      scrubber.value = String(Math.round(frac * 1000));
+      scrubber.style.setProperty("--progress", `${(frac * 100).toFixed(1)}%`);
+      timeDisplay.textContent = `${fmtTime(pos)} / ${fmtTime(state.duration)}`;
+      drawWaveform(pos);
+    }
+
+    async function handleFile(file) {
+      if (!file) return;
+      stopPlayback(true);
+      if (state.eventSource) {
+        state.eventSource.close();
+        state.eventSource = null;
+      }
+
+      clearError();
+      playerCard.hidden = true;
+      statusCard.hidden = false;
+      fileMeta.textContent = `${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)`;
+      statusText.textContent = "Creating job…";
+      progressEl.removeAttribute("value"); // Indeterminate while creating + uploading
+
+      try {
+        const createResp = await fetch("/jobs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filename: file.name }),
+        });
+        if (!createResp.ok) {
+          const err = await createResp.json().catch(() => ({}));
+          throw new Error(err.detail || `Job creation failed (HTTP ${createResp.status})`);
+        }
+        const job = await createResp.json();
+
+        statusText.textContent = "Uploading audio…";
+        const putResp = await fetch(job.upload_url, {
+          method: "PUT",
+          body: file,
+          headers: { "Content-Type": file.type || "application/octet-stream" },
+        });
+        if (!putResp.ok) {
+          throw new Error(`Upload failed (HTTP ${putResp.status})`);
+        }
+
+        statusText.textContent = "Queued for DeepFilterNet 3…";
+        const startResp = await fetch(`/jobs/${job.job_id}/start`, { method: "POST" });
+        if (!startResp.ok) {
+          const err = await startResp.json().catch(() => ({}));
+          throw new Error(err.detail || `Failed to start job (HTTP ${startResp.status})`);
+        }
+
+        await new Promise((resolve, reject) => {
+          const es = new EventSource(`/jobs/${job.job_id}/events`);
+          state.eventSource = es;
+          es.onmessage = (ev) => {
+            const data = JSON.parse(ev.data);
+            progressEl.value = data.progress ?? 0;
+            if (data.status === "PROCESSING") {
+              statusText.textContent = `Enhancing audio… ${data.progress}%`;
+            } else if (data.status === "COMPLETED") {
+              es.close();
+              state.eventSource = null;
+              resolve();
+            } else if (data.status === "FAILED") {
+              es.close();
+              state.eventSource = null;
+              reject(new Error(data.error || "Audio processing failed"));
+            }
+          };
+          es.onerror = () => {
+            es.close();
+            state.eventSource = null;
+            reject(new Error("Lost connection to progress stream"));
+          };
+        });
+
+        statusText.textContent = "Loading A/B buffers…";
+        const finalResp = await fetch(`/jobs/${job.job_id}`);
+        const finalJob = await finalResp.json();
+        if (!finalJob.download_url) throw new Error("Missing download URL");
+
+        const [rawBytes, enhResp] = await Promise.all([
+          file.arrayBuffer(),
+          fetch(finalJob.download_url),
+        ]);
+        if (!enhResp.ok) throw new Error(`Download failed (HTTP ${enhResp.status})`);
+        const enhBytes = await enhResp.arrayBuffer();
+
+        if (!state.audioCtx) {
+          state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        const [rawBuf, enhBuf] = await Promise.all([
+          state.audioCtx.decodeAudioData(rawBytes),
+          state.audioCtx.decodeAudioData(enhBytes),
+        ]);
+
+        state.rawBuffer = rawBuf;
+        state.enhBuffer = enhBuf;
+        state.rawPeaks = extractPeaks(rawBuf);
+        state.enhPeaks = extractPeaks(enhBuf);
+        state.duration = Math.min(rawBuf.duration, enhBuf.duration);
+        state.offset = 0;
+
+        const baseName = file.name.replace(/\.[^.]+$/, "");
+        downloadLink.href = finalJob.download_url;
+        downloadLink.download = `${baseName}_enhanced.wav`;
+
+        progressEl.value = 100;
+        statusText.textContent = "Enhanced and ready for A/B comparison";
+        playerCard.hidden = false;
+        setMode("enhanced");
+        renderPlayerUI();
+      } catch (err) {
+        statusText.textContent = "Failed";
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    }
+
+    fileInput.addEventListener("change", () => handleFile(fileInput.files?.[0]));
+
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      handleFile(e.dataTransfer?.files?.[0]);
+    });
+
+    btnRaw.addEventListener("click", () => setMode("raw"));
+    btnEnh.addEventListener("click", () => setMode("enhanced"));
+
+    playBtn.addEventListener("click", () => {
+      if (state.playing) stopPlayback(false);
+      else startPlayback();
+    });
+
+    scrubber.addEventListener("input", () => {
+      seekTo((Number(scrubber.value) / 1000) * state.duration);
+    });
+
+    canvas.addEventListener("click", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      seekTo(frac * state.duration);
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (playerCard.hidden || e.target.tagName === "INPUT") return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (state.playing) stopPlayback(false);
+        else startPlayback();
+      } else if (e.key.toLowerCase() === "a") {
+        setMode(state.mode === "enhanced" ? "raw" : "enhanced");
+      }
+    });
+
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+      drawWaveform(currentPosition());
+    });
+  </script>
+</body>
+</html>
