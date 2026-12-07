@@ -17,6 +17,7 @@ from audio_core.mastering import (
     remove_dc_offset,
 )
 from audio_core.pipeline import enhance_buffer
+from audio_core.profiles import PROFILES, get_profile
 
 HAS_PYLOUDNORM = importlib.util.find_spec("pyloudnorm") is not None
 
@@ -91,6 +92,13 @@ class TestAudioCore(unittest.TestCase):
         silence = np.zeros((sr * 2, 1), dtype=np.float32)
         out = normalize_loudness(silence, sample_rate=sr, target_lufs=-16.0)
         self.assertEqual(float(np.max(np.abs(out))), 0.0)
+
+
+    def test_profiles_registry_and_validation(self) -> None:
+        self.assertEqual(set(PROFILES.keys()), {"podcast", "storyteller", "trailer", "product_demo"})
+        self.assertEqual(get_profile("trailer").target_lufs, -14.0)
+        with self.assertRaises(ValueError):
+            get_profile("nonexistent")
 
 
 if __name__ == "__main__":

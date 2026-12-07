@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
 from apps.config import s3_client, settings
+from audio_core.profiles import PROFILES
 
 ALLOWED_EXTS = {".wav", ".mp3", ".m4a", ".flac", ".ogg"}
 INDEX_HTML = Path(__file__).resolve().parent / "static" / "index.html"
@@ -24,12 +25,14 @@ CREATE TABLE IF NOT EXISTS jobs (
     id TEXT PRIMARY KEY,
     status TEXT NOT NULL,
     progress INTEGER NOT NULL DEFAULT 0,
+    profile TEXT NOT NULL DEFAULT 'podcast',
     input_key TEXT NOT NULL,
     output_key TEXT NOT NULL,
     error TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS profile TEXT NOT NULL DEFAULT 'podcast';
 """
 
 
@@ -76,6 +79,7 @@ app.add_middleware(
 
 class CreateJobRequest(BaseModel):
     filename: str
+    profile: str = "podcast"
 
 
 @app.get("/", include_in_schema=False)
@@ -88,6 +92,14 @@ async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/profiles")
+async def list_profiles() -> list[dict[str, str]]:
+    return [
+        {"id": p.id, "label": p.label, "description": p.description}
+        for p in PROFILES.values()
+    ]
+
+
 @app.post("/jobs")
 async def create_job(req: CreateJobRequest) -> dict[str, str]:
     ext = Path(req.filename).suffix.lower()
@@ -96,6 +108,11 @@ async def create_job(req: CreateJobRequest) -> dict[str, str]:
             status_code=400,
             detail=f"Unsupported extension '{ext}'. Allowed: {sorted(ALLOWED_EXTS)}",
         )
+    if req.profile not in PROFILES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unknown profile '{req.profile}'. Allowed: {sorted(PROFILES)}",
+        )
 
     job_id = str(uuid.uuid4())
     input_key = f"jobs/{job_id}/input{ext}"
@@ -103,8 +120,8 @@ async def create_job(req: CreateJobRequest) -> dict[str, str]:
 
     with psycopg.connect(settings.database_url, autocommit=True) as conn:
         conn.execute(
-            "INSERT INTO jobs (id, status, progress, input_key, output_key) VALUES (%s, %s, 0, %s, %s)",
-            (job_id, "PENDING_UPLOAD", input_key, output_key),
+            "INSERT INTO jobs (id, status, progress, profile, input_key, output_key) VALUES (%s, %s, 0, %s, %s, %s)",
+            (job_id, "PENDING_UPLOAD", req.profile, input_key, output_key),
         )
 
     upload_url = s3_client(public=True).generate_presigned_url(
@@ -114,6 +131,7 @@ async def create_job(req: CreateJobRequest) -> dict[str, str]:
     )
     return {
         "job_id": job_id,
+        "profile": req.profile,
         "upload_url": upload_url,
         "input_key": input_key,
         "output_key": output_key,
@@ -124,13 +142,13 @@ async def create_job(req: CreateJobRequest) -> dict[str, str]:
 async def start_job(job_id: str) -> dict[str, str]:
     with psycopg.connect(settings.database_url, autocommit=True) as conn:
         row = conn.execute(
-            "SELECT input_key, output_key FROM jobs WHERE id = %s",
+            "SELECT input_key, output_key, profile FROM jobs WHERE id = %s",
             (job_id,),
         ).fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="Job not found")
 
-        input_key, output_key = row
+        input_key, output_key, profile = row
         try:
             head = s3_client().head_object(Bucket=settings.s3_bucket, Key=input_key)
         except ClientError as exc:
@@ -150,25 +168,26 @@ async def start_job(job_id: str) -> dict[str, str]:
             (job_id,),
         )
 
-    await app.state.arq.enqueue_job("process_audio_job", job_id, input_key, output_key)
-    return {"job_id": job_id, "status": "QUEUED"}
+    await app.state.arq.enqueue_job("process_audio_job", job_id, input_key, output_key, profile)
+    return {"job_id": job_id, "status": "QUEUED", "profile": profile}
 
 
 @app.get("/jobs/{job_id}")
 async def get_job(job_id: str) -> dict[str, object]:
     with psycopg.connect(settings.database_url) as conn:
         row = conn.execute(
-            "SELECT id, status, progress, output_key, error FROM jobs WHERE id = %s",
+            "SELECT id, status, progress, profile, output_key, error FROM jobs WHERE id = %s",
             (job_id,),
         ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Job not found")
 
-    _, status, progress, output_key, error = row
+    _, status, progress, profile, output_key, error = row
     payload: dict[str, object] = {
         "job_id": job_id,
         "status": status,
         "progress": progress,
+        "profile": profile,
         "error": error,
     }
     if status == "COMPLETED":

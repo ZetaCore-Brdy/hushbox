@@ -141,6 +141,59 @@
     .dropzone strong { font-size: 1rem; }
     .dropzone span { font-size: 0.85rem; color: var(--muted); }
 
+    .profiles {
+      border: 0;
+      margin: 0 0 1rem;
+      padding: 0;
+    }
+
+    .profiles legend {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+
+    .profile-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 0.5rem;
+    }
+
+    .profile-btn {
+      text-align: left;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.6rem 0.75rem;
+      background: var(--surface-alt);
+      color: var(--text);
+      font: inherit;
+      cursor: pointer;
+      display: grid;
+      gap: 0.2rem;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .profile-btn strong { font-size: 0.88rem; }
+    .profile-btn span { font-size: 0.76rem; color: var(--muted); line-height: 1.25; }
+
+    .profile-btn[aria-checked="true"] {
+      border-color: var(--accent);
+      background: var(--surface);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .profile-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .reprocess-row {
+      margin-top: 0.75rem;
+      display: flex;
+      justify-content: flex-end;
+    }
+
     .status-row {
       display: flex;
       justify-content: space-between;
@@ -364,11 +417,35 @@
     </header>
 
     <section class="card">
+      <fieldset class="profiles">
+        <legend>Voice Profile</legend>
+        <div class="profile-grid" id="profile-grid" role="radiogroup" aria-label="Voice profile">
+          <button type="button" class="profile-btn" role="radio" data-profile="podcast" aria-checked="true">
+            <strong>Podcast</strong>
+            <span>Clean, balanced (-16 LUFS)</span>
+          </button>
+          <button type="button" class="profile-btn" role="radio" data-profile="storyteller" aria-checked="false">
+            <strong>Storyteller</strong>
+            <span>Warm, intimate close-mic</span>
+          </button>
+          <button type="button" class="profile-btn" role="radio" data-profile="trailer" aria-checked="false">
+            <strong>Trailer Narrator</strong>
+            <span>Deep bass, cinematic punch</span>
+          </button>
+          <button type="button" class="profile-btn" role="radio" data-profile="product_demo" aria-checked="false">
+            <strong>Product Demo</strong>
+            <span>Crisp clarity for speakers</span>
+          </button>
+        </div>
+      </fieldset>
       <label class="dropzone" id="dropzone">
         <input id="file-input" type="file" accept=".wav,.mp3,.m4a,.flac,.ogg,audio/*">
         <strong>Drop an audio file here or click to browse</strong>
         <span>WAV, MP3, M4A, FLAC, or OGG (up to 100 MB)</span>
       </label>
+      <div class="reprocess-row" id="reprocess-row" hidden>
+        <button type="button" class="btn primary" id="reprocess-btn">Re-enhance with selected profile</button>
+      </div>
     </section>
 
     <section class="card" id="status-card" hidden>
@@ -406,6 +483,9 @@
   <script>
     const dropzone = document.getElementById("dropzone");
     const fileInput = document.getElementById("file-input");
+    const profileGrid = document.getElementById("profile-grid");
+    const reprocessRow = document.getElementById("reprocess-row");
+    const reprocessBtn = document.getElementById("reprocess-btn");
     const statusCard = document.getElementById("status-card");
     const statusText = document.getElementById("status-text");
     const fileMeta = document.getElementById("file-meta");
@@ -438,6 +518,9 @@
       duration: 0,
       rafId: null,
       eventSource: null,
+      profile: "podcast",
+      lastFile: null,
+      lastProcessedProfile: null,
     };
 
     const fmtTime = (sec) => {
@@ -627,6 +710,9 @@
 
     async function handleFile(file) {
       if (!file) return;
+      state.lastFile = file;
+      const activeProfile = state.profile;
+      reprocessRow.hidden = true;
       stopPlayback(true);
       if (state.eventSource) {
         state.eventSource.close();
@@ -644,7 +730,7 @@
         const createResp = await fetch("/jobs", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ filename: file.name }),
+          body: JSON.stringify({ filename: file.name, profile: activeProfile }),
         });
         if (!createResp.ok) {
           const err = await createResp.json().catch(() => ({}));
@@ -723,10 +809,11 @@
 
         const baseName = file.name.replace(/\.[^.]+$/, "");
         downloadLink.href = finalJob.download_url;
-        downloadLink.download = `${baseName}_enhanced.wav`;
+        downloadLink.download = `${baseName}_${activeProfile}.wav`;
 
+        state.lastProcessedProfile = activeProfile;
         progressEl.value = 100;
-        statusText.textContent = "Enhanced and ready for A/B comparison";
+        statusText.textContent = `Enhanced (${activeProfile.replace("_", " ")}) and ready for A/B comparison`;
         playerCard.hidden = false;
         setMode("enhanced");
         renderPlayerUI();
@@ -737,6 +824,20 @@
     }
 
     fileInput.addEventListener("change", () => handleFile(fileInput.files?.[0]));
+
+    profileGrid.addEventListener("click", (e) => {
+      const btn = e.target.closest(".profile-btn");
+      if (!btn) return;
+      state.profile = btn.dataset.profile;
+      for (const b of profileGrid.querySelectorAll(".profile-btn")) {
+        b.setAttribute("aria-checked", String(b === btn));
+      }
+      reprocessRow.hidden = !(state.lastFile && state.lastProcessedProfile !== state.profile);
+    });
+
+    reprocessBtn.addEventListener("click", () => {
+      if (state.lastFile) handleFile(state.lastFile);
+    });
 
     dropzone.addEventListener("dragover", (e) => {
       e.preventDefault();

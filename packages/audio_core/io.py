@@ -82,6 +82,29 @@ def canonicalize_with_ffmpeg(
     subprocess.run(cmd, check=True, capture_output=True, timeout=timeout_seconds)
 
 
+def apply_ffmpeg_filter(
+    src: Path,
+    dst: Path,
+    audio_filter: str,
+    timeout_seconds: int = 300,
+) -> None:
+    """Apply an FFmpeg audio filter graph while preserving 32-bit float WAV."""
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-v",
+        "error",
+        "-i",
+        str(src),
+        "-af",
+        audio_filter,
+        "-c:a",
+        "pcm_f32le",
+        str(dst),
+    ]
+    subprocess.run(cmd, check=True, capture_output=True, timeout=timeout_seconds)
+
+
 def export_with_ffmpeg(
     src: Path,
     dst: Path,

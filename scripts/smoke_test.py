@@ -98,15 +98,24 @@ def _check_ui_and_minio_cors() -> None:
     print(f"PASS: MinIO browser CORS preflight allowed ({allow_origin})")
 
 
+def _check_profiles() -> None:
+    profiles = _http_json("GET", f"{API_BASE}/profiles")
+    ids = {p["id"] for p in profiles}
+    assert ids == {"podcast", "storyteller", "trailer", "product_demo"}, ids
+    print(f"PASS: GET /profiles returned {sorted(ids)}")
+
+
 def main() -> None:
     health = _http_json("GET", f"{API_BASE}/health")
     assert health.get("status") == "ok", f"Unexpected health response: {health}"
 
     _check_ui_and_minio_cors()
+    _check_profiles()
     _check_cors()
     _check_corrupt_rejection()
 
-    job = _http_json("POST", f"{API_BASE}/jobs", {"filename": "smoke.wav"})
+    job = _http_json("POST", f"{API_BASE}/jobs", {"filename": "smoke.wav", "profile": "trailer"})
+    assert job.get("profile") == "trailer", job
     job_id = job["job_id"]
     print(f"Created job {job_id}")
 

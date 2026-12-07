@@ -39,7 +39,13 @@ def _publish_status(
     )
 
 
-async def process_audio_job(ctx: dict, job_id: str, input_key: str, output_key: str) -> str:
+async def process_audio_job(
+    ctx: dict,
+    job_id: str,
+    input_key: str,
+    output_key: str,
+    profile: str = "podcast",
+) -> str:
     del ctx
     r = redis.from_url(settings.redis_url, decode_responses=True)
     s3 = s3_client()
@@ -62,6 +68,7 @@ async def process_audio_job(ctx: dict, job_id: str, input_key: str, output_key: 
                 src,
                 dst,
                 enhancer=_select_enhancer(),
+                profile=profile,
                 max_duration_seconds=settings.max_duration_seconds,
                 on_chunk_done=on_chunk,
             )
