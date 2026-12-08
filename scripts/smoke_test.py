@@ -80,11 +80,15 @@ def _check_corrupt_rejection() -> None:
     raise AssertionError("SSE stream ended before FAILED event")
 
 
-def _check_ui_and_minio_cors() -> None:
+def _check_ui_and_storage_cors(is_local: bool) -> None:
     with urllib.request.urlopen(f"{API_BASE}/", timeout=15) as resp:
         html = resp.read().decode()
         assert resp.status == 200 and "Audio Cleanser" in html
     print("PASS: GET / serves A/B web player")
+
+    if is_local:
+        print("PASS: Local mode uses same-origin storage (no MinIO CORS needed)")
+        return
 
     job = _http_json("POST", f"{API_BASE}/jobs", {"filename": "cors-check.wav"})
     pre = urllib.request.Request(
@@ -112,10 +116,12 @@ def _check_profiles() -> None:
 def main() -> None:
     health = _http_json("GET", f"{API_BASE}/health")
     assert health.get("status") == "ok", f"Unexpected health response: {health}"
+    is_local = health.get("mode") == "local"
 
-    _check_ui_and_minio_cors()
+    _check_ui_and_storage_cors(is_local)
     _check_profiles()
-    _check_cors()
+    if not is_local:
+        _check_cors()
     _check_corrupt_rejection()
 
     mode = "studio" if RUN_STUDIO else "fast"

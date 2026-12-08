@@ -11,17 +11,12 @@ from audio_core.io import (
     apply_ffmpeg_filter,
     canonicalize_with_ffmpeg,
     export_with_ffmpeg,
+    loudnorm_2pass_with_ffmpeg,
     probe_audio,
     read_wav,
     write_wav,
 )
-from audio_core.mastering import (
-    limit_true_peak,
-    master_audio,
-    normalize_loudness,
-    prelevel_input,
-    remove_dc_offset,
-)
+from audio_core.mastering import master_audio, prelevel_input, remove_dc_offset
 from audio_core.profiles import get_profile
 
 EnhancerFn = Callable[[np.ndarray, int], np.ndarray]
@@ -29,7 +24,7 @@ ProgressFn = Callable[[int, int], None]
 
 
 def passthrough_enhancer(chunk: np.ndarray, sample_rate: int) -> np.ndarray:
-    # shortcut: identity stub for local dev; swap for Modal GPU / Resemble Enhance client when deploying ML inference.
+    # shortcut: identity stub for tests; production uses DeepFilterNet 3 or a remote GPU enhancer.
     del sample_rate
     return chunk
 
@@ -40,8 +35,8 @@ def enhance_buffer(
     enhancer: EnhancerFn = passthrough_enhancer,
     chunk_seconds: float = 45.0,
     overlap_seconds: float = 2.0,
-    target_lufs: float = -16.0,
-    ceiling_dbtp: float = -1.0,
+    target_dbfs: float = -18.0,
+    ceiling_db: float = -1.5,
     strength: float = 0.8,
     allow_wet_dry: bool = True,
     apply_mastering: bool = True,
@@ -72,7 +67,6 @@ def enhance_buffer(
             on_chunk_done(chunk.index + 1, total)
 
     stitched = stitch_chunks(enhanced_chunks, total_samples=cleaned.shape[0])
-    # Only wet/dry mix phase-aligned enhancers (e.g., DeepFilterNet); neural vocoders have independent phase.
     if allow_wet_dry and strength < 1.0:
         stitched = (strength * stitched + (1.0 - strength) * cleaned).astype(np.float32)
 
@@ -81,8 +75,8 @@ def enhance_buffer(
     return master_audio(
         stitched,
         sample_rate=sample_rate,
-        target_lufs=target_lufs,
-        ceiling_dbtp=ceiling_dbtp,
+        target_dbfs=target_dbfs,
+        ceiling_db=ceiling_db,
     )
 
 
@@ -94,12 +88,12 @@ def enhance_file(
     sample_rate: int = 48000,
     channels: int = 1,
     chunk_seconds: float = 45.0,
-    strength: float = 0.8,
-    allow_wet_dry: bool = True,
+    strength: float = 1.0,
+    allow_wet_dry: bool = False,
     max_duration_seconds: float = 3600.0,
     on_chunk_done: ProgressFn | None = None,
 ) -> None:
-    """Run end-to-end file pipeline: ffprobe -> canonicalize -> pre-level -> enhance -> profile EQ/comp -> master."""
+    """Run end-to-end file pipeline: ffmpeg probe -> canonicalize -> enhance -> profile EQ/comp -> 2-pass loudnorm."""
     voice_profile = get_profile(profile)
     probe_audio(src, max_duration_seconds=max_duration_seconds)
 
@@ -124,26 +118,11 @@ def enhance_file(
         )
         write_wav(stitched_wav, stitched, sr)
 
-        # Apply profile EQ/compression, normalize to target LUFS, then catch isolated
-        # plosive spikes with FFmpeg's lookahead limiter so spikes never drag down overall loudness.
         apply_ffmpeg_filter(stitched_wav, shaped_wav, voice_profile.ffmpeg_filter)
-        shaped, sr = read_wav(shaped_wav)
-        leveled = normalize_loudness(
-            remove_dc_offset(shaped),
-            sr,
+        loudnorm_2pass_with_ffmpeg(
+            shaped_wav,
+            mastered_out,
             target_lufs=voice_profile.target_lufs,
+            true_peak_dbtp=voice_profile.ceiling_dbtp,
         )
-        leveled_wav = tmp_dir / "leveled.wav"
-        limited_wav = tmp_dir / "limited.wav"
-        write_wav(leveled_wav, leveled, sr)
-
-        lim_lin = float(10.0 ** (voice_profile.ceiling_dbtp / 20.0))
-        apply_ffmpeg_filter(
-            leveled_wav,
-            limited_wav,
-            f"alimiter=limit={lim_lin:.4f}:attack=7:release=100:level=false:asc=true",
-        )
-        limited, sr = read_wav(limited_wav)
-        mastered = limit_true_peak(limited, ceiling_dbtp=voice_profile.ceiling_dbtp)
-        write_wav(mastered_out, mastered, sr)
         export_with_ffmpeg(mastered_out, dst)

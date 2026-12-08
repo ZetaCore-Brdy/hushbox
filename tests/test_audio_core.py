@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import importlib.util
 import sys
 import unittest
 from pathlib import Path
@@ -10,16 +9,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packages"))
 
 from audio_core.chunking import Chunk, split_audio, stitch_chunks
-from audio_core.mastering import (
-    limit_true_peak,
-    measure_true_peak,
-    normalize_loudness,
-    remove_dc_offset,
-)
+from audio_core.mastering import limit_peak, prelevel_input, remove_dc_offset
 from audio_core.pipeline import enhance_buffer
 from audio_core.profiles import PROFILES, get_profile
-
-HAS_PYLOUDNORM = importlib.util.find_spec("pyloudnorm") is not None
 
 
 class TestAudioCore(unittest.TestCase):
@@ -28,7 +20,10 @@ class TestAudioCore(unittest.TestCase):
         # 37.3s stereo signal exercises multiple overlaps + partial tail chunk.
         n = int(37.3 * sr)
         t = np.arange(n, dtype=np.float32) / sr
-        audio = np.stack([0.4 * np.sin(2 * np.pi * 440 * t), 0.3 * np.cos(2 * np.pi * 880 * t)], axis=1)
+        audio = np.stack(
+            [0.4 * np.sin(2 * np.pi * 440 * t), 0.3 * np.cos(2 * np.pi * 880 * t)],
+            axis=1,
+        )
 
         chunks = split_audio(audio, sample_rate=sr, chunk_seconds=10.0, overlap_seconds=2.0)
         self.assertGreater(len(chunks), 3)
@@ -50,7 +45,7 @@ class TestAudioCore(unittest.TestCase):
         with self.assertRaises(ValueError):
             stitch_chunks([bad], total_samples=100)
 
-    def test_dc_offset_and_true_peak_ceiling(self) -> None:
+    def test_dc_offset_and_peak_ceiling(self) -> None:
         sr = 48000
         t = np.arange(sr, dtype=np.float32) / sr
         hot_signal = (1.5 * np.sin(2 * np.pi * 1000 * t) + 0.25)[:, np.newaxis]
@@ -58,14 +53,11 @@ class TestAudioCore(unittest.TestCase):
         centered = remove_dc_offset(hot_signal)
         self.assertAlmostEqual(float(np.mean(centered)), 0.0, places=5)
 
-        limited = limit_true_peak(centered, ceiling_dbtp=-1.0)
-        ceiling_linear = 10.0 ** (-1.0 / 20.0)
-        self.assertLessEqual(measure_true_peak(limited), ceiling_linear + 1e-3)
+        limited = limit_peak(centered, ceiling_db=-1.5)
+        ceiling_linear = 10.0 ** (-1.5 / 20.0)
+        self.assertLessEqual(float(np.max(np.abs(limited))), ceiling_linear + 1e-4)
 
-    @unittest.skipUnless(HAS_PYLOUDNORM, "pyloudnorm not installed in host Python")
-    def test_lufs_normalization_and_full_buffer_pipeline(self) -> None:
-        import pyloudnorm as pyln
-
+    def test_prelevel_and_full_buffer_pipeline(self) -> None:
         sr = 48000
         t = np.arange(sr * 5, dtype=np.float32) / sr
         quiet = (0.02 * np.sin(2 * np.pi * 300 * t))[:, np.newaxis]
@@ -76,23 +68,20 @@ class TestAudioCore(unittest.TestCase):
             sample_rate=sr,
             chunk_seconds=2.0,
             overlap_seconds=0.5,
-            target_lufs=-16.0,
-            ceiling_dbtp=-1.0,
+            target_dbfs=-18.0,
+            ceiling_db=-1.5,
             on_chunk_done=lambda done, total: seen.append((done, total)),
         )
         self.assertEqual(out.shape, quiet.shape)
         self.assertEqual(seen[-1][0], seen[-1][1])
+        out_dbfs = 20.0 * np.log10(float(np.sqrt(np.mean(out**2))) + 1e-12)
+        self.assertAlmostEqual(out_dbfs, -18.0, delta=0.5)
 
-        measured = float(pyln.Meter(sr).integrated_loudness(out))
-        self.assertAlmostEqual(measured, -16.0, delta=0.5)
-
-    @unittest.skipUnless(HAS_PYLOUDNORM, "pyloudnorm not installed in host Python")
     def test_silence_does_not_amplify_noise(self) -> None:
         sr = 48000
         silence = np.zeros((sr * 2, 1), dtype=np.float32)
-        out = normalize_loudness(silence, sample_rate=sr, target_lufs=-16.0)
+        out = prelevel_input(silence, sample_rate=sr, target_dbfs=-22.0)
         self.assertEqual(float(np.max(np.abs(out))), 0.0)
-
 
     def test_profiles_registry_and_validation(self) -> None:
         self.assertEqual(set(PROFILES.keys()), {"podcast", "storyteller", "trailer", "product_demo"})

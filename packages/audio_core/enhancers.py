@@ -1,15 +1,13 @@
 from __future__ import annotations
 
-from fractions import Fraction
 import subprocess
 import tempfile
 import urllib.request
 from pathlib import Path
 
 import numpy as np
-from scipy.signal import resample_poly
 
-from audio_core.io import read_wav, write_wav
+from audio_core.io import canonicalize_with_ffmpeg, read_wav, write_wav
 
 
 def deepfilternet_enhancer(
@@ -89,7 +87,8 @@ def remote_gpu_enhancer(
     with tempfile.TemporaryDirectory(prefix="remote_gpu_") as tmp:
         tmp_dir = Path(tmp)
         in_wav = tmp_dir / "in.wav"
-        out_wav = tmp_dir / "out.wav"
+        raw_out = tmp_dir / "raw_out.wav"
+        resamp_out = tmp_dir / "resamp_out.wav"
         write_wav(in_wav, chunk, sample_rate)
 
         req = urllib.request.Request(
@@ -99,15 +98,18 @@ def remote_gpu_enhancer(
             method="POST",
         )
         with urllib.request.urlopen(req, timeout=timeout_seconds) as resp:
-            out_wav.write_bytes(resp.read())
+            raw_out.write_bytes(resp.read())
 
-        enhanced, out_sr = read_wav(out_wav)
-
-    if out_sr != sample_rate:
-        ratio = Fraction(sample_rate, int(out_sr)).limit_denominator(1000)
-        enhanced = resample_poly(enhanced, ratio.numerator, ratio.denominator, axis=0).astype(
-            np.float32
-        )
+        enhanced, out_sr = read_wav(raw_out)
+        if out_sr != sample_rate:
+            canonicalize_with_ffmpeg(
+                raw_out,
+                resamp_out,
+                sample_rate=sample_rate,
+                channels=chunk.shape[1],
+                highpass_hz=None,
+            )
+            enhanced, _ = read_wav(resamp_out)
 
     if enhanced.shape[0] > expected_samples:
         enhanced = enhanced[:expected_samples]

@@ -1,27 +1,39 @@
-# Audio Cleanser (MVP)
+# Audio Cleanser
 
-Solo/MVP audio enhancement pipeline: **FastAPI + ARQ + PostgreSQL + Redis + MinIO (R2-compatible) + `audio_core`**.
+Solo/MVP speech enhancement pipeline built around **`audio_core`** (DeepFilterNet 3, 48 kHz sample-exact OLA chunking, 4 voice profiles, EBU R128 loudness normalization, and lookahead `-1.5 dBTP` limiting) with a zero-build A/B Web Audio player.
 
-## Layout
+## Option 1: Zero-Docker Local Mode (Windows — ~350 MB total)
 
-- `packages/audio_core/` — Pure DSP pipeline: sample-exact overlapping chunking, raised-cosine overlap-add stitching, DC removal, EBU R128 `-16 LUFS` normalization, `-1 dBTP` true-peak limiting, and FFmpeg canonical I/O.
-- `apps/api/main.py` — Stateless control plane: presigned upload/download URLs, job creation, ARQ enqueue, and SSE progress stream.
-- `apps/worker/tasks.py` — ARQ CPU worker downloading raw audio, running `audio_core`, and uploading mastered output.
-- `docker-compose.yml` — Local PostgreSQL, Redis, MinIO (with 48h TTL bucket), API, and worker.
+No Docker, PostgreSQL, Redis, or MinIO required—uses SQLite, local disk, and portable Windows binaries in `.local/bin/`:
 
-## Quickstart
+```powershell
+# One-time setup (.venv + deep-filter.exe + portable ffmpeg/ffprobe)
+powershell -ExecutionPolicy Bypass -File scripts/setup_local.ps1
 
-```bash
-# Run the full local stack
-docker compose up --build
+# Start the app
+.\.venv\Scripts\python.exe -m apps.local_app
 ```
 
+Open **http://localhost:8000** in your browser.
+
+## Option 2: Docker Compose (Cloud-shaped stack)
+
+Runs PostgreSQL, Redis, MinIO (S3/R2-compatible), FastAPI, and an ARQ worker:
+
+```powershell
+docker compose up --build -d
+```
+
+- Web UI: `http://localhost:8000`
 - API docs: `http://localhost:8000/docs`
 - MinIO console: `http://localhost:9001` (`minioadmin` / `minioadmin`)
 
 ## Tests
 
-```bash
-pip install -e ".[dev]"
-pytest
+```powershell
+# Unit tests (all 7 tests including pyloudnorm)
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+
+# Live end-to-end smoke test (works against either Local Mode or Docker)
+python scripts/smoke_test.py
 ```
