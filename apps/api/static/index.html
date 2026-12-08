@@ -4,73 +4,137 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Audio Cleanser — A/B Speech Enhancer</title>
+  <title>Audio Cleanser — Speech Enhancement Workbench</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg-light: #f6f7f9;
-      --bg-dark: #0e1116;
-      --surface-light: #ffffff;
-      --surface-dark: #161b22;
-      --surface-alt-light: #eef1f5;
-      --surface-alt-dark: #1f2630;
-      --border-light: #d8dee6;
-      --border-dark: #2c3542;
-      --text-light: #121721;
-      --text-dark: #edf2f7;
-      --muted-light: #596577;
-      --muted-dark: #94a3b8;
-      --accent-light: #0f62fe;
-      --accent-dark: #4f9cff;
-      --accent-fg-light: #ffffff;
-      --accent-fg-dark: #071324;
-      --enh-light: #0d9488;
-      --enh-dark: #2dd4bf;
-      --err-light: #c81e1e;
+      /* Warm uncoated paper (light) & carbon press (dark) */
+      --bg-light: #efeae0;
+      --bg-dark: #121210;
+      --surface-light: #fffdf7;
+      --surface-dark: #1b1b18;
+      --recess-light: #e5dfd1;
+      --recess-dark: #252420;
+      --ink-light: #141412;
+      --ink-dark: #f2ede2;
+      --muted-light: #4f4b43;
+      --muted-dark: #b3aca0;
+      --rule-light: #141412;
+      --rule-dark: #e6e0d2;
+      --rule-soft-light: #c8c0af;
+      --rule-soft-dark: #3a3832;
+      --wave-rest-light: #7c766a;
+      --wave-rest-dark: #6b675e;
+      --shadow-light: #141412;
+      --shadow-dark: #000000;
+
+      /* Committed accents: signal vermilion (action) + studio emerald (enhanced signal) */
+      --accent-light: #d94111;
+      --accent-dark: #ff6b3d;
+      --accent-fg-light: #fffdf7;
+      --accent-fg-dark: #121210;
+      --enh-light: #0a7b5c;
+      --enh-dark: #34d399;
+      --enh-fg-light: #fffdf7;
+      --enh-fg-dark: #091c15;
+      --warn-bg-light: #f9e79f;
+      --warn-bg-dark: #3b3112;
+      --err-light: #b91c1c;
       --err-dark: #f87171;
 
       --bg: var(--bg-light);
       --surface: var(--surface-light);
-      --surface-alt: var(--surface-alt-light);
-      --border: var(--border-light);
-      --text: var(--text-light);
+      --recess: var(--recess-light);
+      --ink: var(--ink-light);
       --muted: var(--muted-light);
+      --rule: var(--rule-light);
+      --rule-soft: var(--rule-soft-light);
+      --wave-rest: var(--wave-rest-light);
+      --shadow: var(--shadow-light);
       --accent: var(--accent-light);
       --accent-fg: var(--accent-fg-light);
       --enh: var(--enh-light);
+      --enh-fg: var(--enh-fg-light);
+      --warn-bg: var(--warn-bg-light);
       --err: var(--err-light);
+
+      --font-display: "Space Grotesk", "Segoe UI", sans-serif;
+      --font-body: "Plus Jakarta Sans", "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", Consolas, monospace;
 
       color-scheme: light dark;
       accent-color: var(--accent);
+      scrollbar-color: var(--ink) var(--recess);
     }
 
     @media (prefers-color-scheme: dark) {
-      :root {
+      :root:not([data-theme="light"]) {
         --bg: var(--bg-dark);
         --surface: var(--surface-dark);
-        --surface-alt: var(--surface-alt-dark);
-        --border: var(--border-dark);
-        --text: var(--text-dark);
+        --recess: var(--recess-dark);
+        --ink: var(--ink-dark);
         --muted: var(--muted-dark);
+        --rule: var(--rule-dark);
+        --rule-soft: var(--rule-soft-dark);
+        --wave-rest: var(--wave-rest-dark);
+        --shadow: var(--shadow-dark);
         --accent: var(--accent-dark);
         --accent-fg: var(--accent-fg-dark);
         --enh: var(--enh-dark);
+        --enh-fg: var(--enh-fg-dark);
+        --warn-bg: var(--warn-bg-dark);
         --err: var(--err-dark);
       }
+    }
+
+    :root[data-theme="light"] {
+      color-scheme: light;
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: var(--bg-dark);
+      --surface: var(--surface-dark);
+      --recess: var(--recess-dark);
+      --ink: var(--ink-dark);
+      --muted: var(--muted-dark);
+      --rule: var(--rule-dark);
+      --rule-soft: var(--rule-soft-dark);
+      --wave-rest: var(--wave-rest-dark);
+      --shadow: var(--shadow-dark);
+      --accent: var(--accent-dark);
+      --accent-fg: var(--accent-fg-dark);
+      --enh: var(--enh-dark);
+      --enh-fg: var(--enh-fg-dark);
+      --warn-bg: var(--warn-bg-dark);
+      --err: var(--err-dark);
     }
 
     @supports (color: light-dark(white, black)) {
       :root {
         --bg: light-dark(var(--bg-light), var(--bg-dark));
         --surface: light-dark(var(--surface-light), var(--surface-dark));
-        --surface-alt: light-dark(var(--surface-alt-light), var(--surface-alt-dark));
-        --border: light-dark(var(--border-light), var(--border-dark));
-        --text: light-dark(var(--text-light), var(--text-dark));
+        --recess: light-dark(var(--recess-light), var(--recess-dark));
+        --ink: light-dark(var(--ink-light), var(--ink-dark));
         --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --rule: light-dark(var(--rule-light), var(--rule-dark));
+        --rule-soft: light-dark(var(--rule-soft-light), var(--rule-soft-dark));
+        --wave-rest: light-dark(var(--wave-rest-light), var(--wave-rest-dark));
+        --shadow: light-dark(var(--shadow-light), var(--shadow-dark));
         --accent: light-dark(var(--accent-light), var(--accent-dark));
         --accent-fg: light-dark(var(--accent-fg-light), var(--accent-fg-dark));
         --enh: light-dark(var(--enh-light), var(--enh-dark));
+        --enh-fg: light-dark(var(--enh-fg-light), var(--enh-fg-dark));
+        --warn-bg: light-dark(var(--warn-bg-light), var(--warn-bg-dark));
         --err: light-dark(var(--err-light), var(--err-dark));
       }
+    }
+
+    ::selection {
+      background: var(--accent);
+      color: var(--accent-fg);
     }
 
     * { box-sizing: border-box; }
@@ -78,57 +142,359 @@
     body {
       margin: 0;
       min-height: 100svh;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-family: var(--font-body);
       background: var(--bg);
-      color: var(--text);
+      color: var(--ink);
       display: grid;
       place-items: center;
-      padding: 1.5rem;
+      padding: clamp(1rem, 3vw, 2.25rem);
+      line-height: 1.45;
+      caret-color: var(--accent);
     }
 
-    main {
-      width: min(100%, 660px);
-      display: grid;
-      gap: 1.25rem;
-    }
-
-    header h1 {
-      margin: 0;
-      font-size: 1.45rem;
-      letter-spacing: -0.02em;
-    }
-
-    header p {
-      margin: 0.35rem 0 0;
-      color: var(--muted);
-      font-size: 0.92rem;
-    }
-
-    .card {
+    /* Single unified architectural frame — zero nested cards */
+    .workbench {
+      width: min(100%, 1020px);
       background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 1.25rem;
+      border: 2px solid var(--rule);
+      box-shadow: 6px 6px 0 var(--shadow);
+      display: grid;
+      grid-template-rows: auto 1fr;
     }
 
+    /* Top utility bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem 1.25rem;
+      padding: 1rem 1.35rem;
+      border-bottom: 2px solid var(--rule);
+      background: var(--surface);
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 0.85rem;
+      flex-wrap: wrap;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.35rem, 2.4vw, 1.65rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+
+    .brand-spec {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 500;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.32rem 0.65rem;
+      border: 2px solid var(--rule);
+      background: var(--recess);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--enh);
+      border: 1.5px solid var(--rule);
+      flex: none;
+    }
+
+    /* Two-column Operate split */
+    .workspace {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+    }
+
+    @media (max-width: 840px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Left rail: signal chain controls */
+    .rail {
+      border-right: 2px solid var(--rule);
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (max-width: 840px) {
+      .rail {
+        border-right: 0;
+        border-bottom: 2px solid var(--rule);
+      }
+    }
+
+    .rail-section {
+      padding: 1.15rem 1.25rem;
+      border-bottom: 2px solid var(--rule);
+    }
+
+    .rail-section:last-child {
+      border-bottom: 0;
+    }
+
+    .rail-heading {
+      margin: 0 0 0.75rem;
+      font-family: var(--font-display);
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
+    }
+
+    .rail-heading output,
+    .rail-heading .mono-meta {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+
+    /* Flat architectural profile list — no floating cards */
+    .profile-list {
+      display: grid;
+      border: 2px solid var(--rule);
+      background: var(--surface);
+    }
+
+    .profile-btn {
+      position: relative;
+      text-align: left;
+      border: 0;
+      border-bottom: 2px solid var(--rule);
+      padding: 0.72rem 0.85rem;
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      cursor: pointer;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: baseline;
+      gap: 0.15rem 0.5rem;
+      transition: background-color 0.12s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .profile-btn:last-child {
+      border-bottom: 0;
+    }
+
+    .profile-btn:hover:not(:disabled) {
+      background: var(--recess);
+    }
+
+    .profile-btn strong {
+      font-family: var(--font-display);
+      font-size: 0.94rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .profile-btn .lufs-tag {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .profile-btn .desc {
+      grid-column: 1 / -1;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .profile-btn[aria-checked="true"] {
+      background: var(--ink);
+      color: var(--surface);
+    }
+
+    .profile-btn[aria-checked="true"] .desc,
+    .profile-btn[aria-checked="true"] .lufs-tag {
+      color: var(--recess);
+    }
+
+    .profile-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Engine switch inside rail */
+    .engine-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border: 2px solid var(--rule);
+    }
+
+    .engine-btn {
+      border: 0;
+      border-right: 2px solid var(--rule);
+      padding: 0.65rem 0.7rem;
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      display: grid;
+      gap: 0.15rem;
+    }
+
+    .engine-btn:last-child {
+      border-right: 0;
+    }
+
+    .engine-btn strong {
+      font-family: var(--font-display);
+      font-size: 0.86rem;
+      font-weight: 700;
+    }
+
+    .engine-btn span {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .engine-btn[aria-checked="true"] {
+      background: var(--ink);
+      color: var(--surface);
+    }
+
+    .engine-btn[aria-checked="true"] span {
+      color: var(--recess);
+    }
+
+    .engine-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      background: var(--recess);
+    }
+
+    /* Strength slider */
+    .slider-wrap {
+      display: grid;
+      gap: 0.45rem;
+    }
+
+    .slider-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      margin: 0;
+      cursor: pointer;
+      height: 22px;
+    }
+
+    @supports not (accent-color: auto) {
+      input[type="range"] {
+        appearance: none;
+        background: transparent;
+      }
+      input[type="range"]::-webkit-slider-runnable-track {
+        height: 6px;
+        border: 1.5px solid var(--rule);
+        background: linear-gradient(to right, var(--accent) var(--progress, 0%), var(--recess) var(--progress, 0%));
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        appearance: none;
+        width: 16px;
+        height: 16px;
+        background: var(--ink);
+        border: 2px solid var(--surface);
+        margin-top: -6px;
+      }
+    }
+
+    /* Right main stage */
+    .stage {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .stage-block {
+      padding: 1.35rem 1.45rem;
+      border-bottom: 2px solid var(--rule);
+    }
+
+    .stage-block:last-child {
+      border-bottom: 0;
+      flex: 1;
+    }
+
+    /* Dropzone: spacious when empty, compact file-bar once loaded */
     .dropzone {
       position: relative;
       display: grid;
       place-items: center;
-      gap: 0.45rem;
+      gap: 0.55rem;
       text-align: center;
-      padding: 2.25rem 1.25rem;
-      border: 2px dashed var(--border);
-      border-radius: 12px;
-      background: var(--surface-alt);
+      padding: 3.1rem 1.5rem;
+      border: 2px dashed var(--rule);
+      background: var(--recess);
       cursor: pointer;
-      transition: border-color 0.15s ease, background-color 0.15s ease;
+      transition: background-color 0.14s ease, border-style 0.14s ease;
     }
 
     .dropzone:hover,
     .dropzone.dragover,
     .dropzone:has(input:focus-visible) {
-      border-color: var(--accent);
+      background: var(--warn-bg);
+      border-style: solid;
+    }
+
+    .dropzone.compact {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-align: left;
+      padding: 0.72rem 1rem;
+      border-style: solid;
+      background: var(--recess);
+    }
+
+    .dropzone.compact .drop-icon,
+    .dropzone.compact .drop-formats {
+      display: none;
+    }
+
+    .dropzone.compact .drop-primary {
+      font-size: 0.88rem;
     }
 
     .dropzone input[type="file"] {
@@ -138,124 +504,107 @@
       cursor: pointer;
     }
 
-    .dropzone strong { font-size: 1rem; }
-    .dropzone span { font-size: 0.85rem; color: var(--muted); }
-
-    .profiles {
-      border: 0;
-      margin: 0 0 1rem;
-      padding: 0;
-    }
-
-    .profiles legend {
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 0.5rem;
-    }
-
-    .profile-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
-      gap: 0.5rem;
-    }
-
-    .profile-btn {
-      text-align: left;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 0.6rem 0.75rem;
-      background: var(--surface-alt);
-      color: var(--text);
-      font: inherit;
-      cursor: pointer;
-      display: grid;
-      gap: 0.2rem;
-      transition: border-color 0.15s ease, background-color 0.15s ease;
-    }
-
-    .profile-btn strong { font-size: 0.88rem; }
-    .profile-btn span { font-size: 0.76rem; color: var(--muted); line-height: 1.25; }
-
-    .profile-btn[aria-checked="true"] {
-      border-color: var(--accent);
+    .drop-icon {
+      width: 36px;
+      height: 36px;
+      border: 2px solid var(--rule);
       background: var(--surface);
-      box-shadow: 0 0 0 1px var(--accent);
-    }
-
-    .profile-btn:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-
-    .profile-btn:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    .reprocess-row {
-      margin-top: 0.75rem;
-      display: flex;
-      justify-content: flex-end;
-    }
-
-    .strength-row {
+      box-shadow: 3px 3px 0 var(--shadow);
       display: grid;
-      grid-template-columns: auto 1fr auto;
-      align-items: center;
-      gap: 0.75rem;
-      margin: 0 0 1rem;
-      font-size: 0.85rem;
+      place-items: center;
+      margin-bottom: 0.25rem;
     }
 
-    .strength-row label {
-      font-weight: 600;
+    .drop-primary {
+      font-family: var(--font-display);
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .drop-formats {
+      font-size: 0.84rem;
       color: var(--muted);
     }
 
-    .strength-row output {
-      font-variant-numeric: tabular-nums;
-      font-weight: 600;
-      min-width: 38px;
-      text-align: right;
+    .drop-replace-tag {
+      display: none;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 0.25rem 0.55rem;
+      border: 2px solid var(--rule);
+      background: var(--surface);
+      white-space: nowrap;
     }
 
+    .dropzone.compact .drop-replace-tag {
+      display: inline-block;
+    }
+
+    /* Inline dirty-settings banner */
+    .reprocess-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.85rem 1.15rem;
+      background: var(--warn-bg);
+      border-bottom: 2px solid var(--rule);
+    }
+
+    .reprocess-bar p {
+      margin: 0;
+      font-size: 0.86rem;
+      font-weight: 600;
+    }
+
+    /* Status & native <progress> */
     .status-row {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
       gap: 0.75rem;
-      margin-bottom: 0.55rem;
-      font-size: 0.9rem;
+      margin-bottom: 0.65rem;
     }
 
-    .status-row .file-meta {
+    .status-row strong {
+      font-family: var(--font-display);
+      font-size: 0.94rem;
+      font-weight: 700;
+    }
+
+    .file-meta {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
       color: var(--muted);
-      font-size: 0.82rem;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      font-variant-numeric: tabular-nums;
     }
 
     .error-text {
+      margin: 0.7rem 0 0;
+      padding: 0.6rem 0.8rem;
+      border: 2px solid var(--err);
       color: var(--err);
-      font-size: 0.9rem;
-      margin: 0.6rem 0 0;
+      font-size: 0.86rem;
+      font-weight: 600;
     }
 
-    /* Native <progress> with custom track/fill + indeterminate cqi animation */
     progress {
       appearance: none;
-      border: 0 solid;
+      border: 2px solid var(--rule);
       overflow: clip;
       display: block;
       inline-size: 100%;
-      block-size: 8px;
-      border-radius: 999px;
-      background: var(--surface-alt);
+      block-size: 14px;
+      background: var(--recess);
       container-type: inline-size;
-      --progress-bar-indeterminate-size: 32%;
-      --progress-bar-indeterminate-animation-duration: 1.4s;
+      --progress-bar-indeterminate-size: 28%;
+      --progress-bar-indeterminate-animation-duration: 1.2s;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -274,15 +623,13 @@
 
     progress::-webkit-progress-value {
       background: var(--accent);
-      border-radius: 999px;
-      transition: inline-size 0.25s ease;
+      transition: inline-size 0.2s cubic-bezier(0.16, 1, 0.3, 1);
       animation: var(--progress-bar-animation, revert-rule);
     }
 
     progress::-moz-progress-bar {
       background: var(--accent);
-      border-radius: 999px;
-      transition: inline-size 0.25s ease;
+      transition: inline-size 0.2s cubic-bezier(0.16, 1, 0.3, 1);
       animation: var(--progress-bar-animation, revert-rule);
     }
 
@@ -295,238 +642,338 @@
       to { translate: 100cqi; }
     }
 
-    /* A/B Player */
-    .player {
-      display: grid;
-      gap: 1rem;
+    /* Tactile Neobrutalist Buttons (one authored mechanical press moment) */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.55rem 0.95rem;
+      border: 2px solid var(--rule);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--font-display);
+      font-size: 0.88rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      text-decoration: none;
+      cursor: pointer;
+      box-shadow: 3px 3px 0 var(--shadow);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
     }
 
-    .ab-header {
+    .btn:hover {
+      background: var(--recess);
+    }
+
+    .btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 var(--shadow);
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      color: var(--accent-fg);
+    }
+
+    .btn.primary:hover {
+      filter: brightness(1.06);
+      background: var(--accent);
+    }
+
+    .btn.compact-btn {
+      padding: 0.34rem 0.68rem;
+      font-size: 0.78rem;
+      box-shadow: 2px 2px 0 var(--shadow);
+    }
+
+    .btn.compact-btn:active {
+      transform: translate(1px, 1px);
+      box-shadow: 1px 1px 0 var(--shadow);
+    }
+
+    /* A/B Waveform Deck — the Operate signature move */
+    .player {
+      display: grid;
+      gap: 1.1rem;
+    }
+
+    .ab-toolbar {
       display: flex;
       flex-wrap: wrap;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
       gap: 0.75rem;
     }
 
-    .segmented {
+    .rocker {
       display: inline-grid;
       grid-template-columns: 1fr 1fr;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 3px;
-      gap: 3px;
+      border: 2px solid var(--rule);
+      box-shadow: 3px 3px 0 var(--shadow);
+      background: var(--recess);
     }
 
-    .segmented button {
+    .rocker button {
       border: 0;
-      border-radius: 7px;
-      padding: 0.45rem 0.95rem;
-      font: inherit;
+      padding: 0.5rem 1.05rem;
+      font-family: var(--font-display);
       font-size: 0.88rem;
-      font-weight: 600;
+      font-weight: 700;
       background: transparent;
       color: var(--muted);
       cursor: pointer;
+      transition: background-color 0.1s ease, color 0.1s ease;
     }
 
-    .segmented button[aria-pressed="true"] {
-      background: var(--surface);
-      color: var(--text);
-      box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
+    .rocker button:first-child {
+      border-right: 2px solid var(--rule);
     }
 
-    .segmented button[data-mode="enhanced"][aria-pressed="true"] {
-      color: var(--enh);
+    .rocker button[data-mode="raw"][aria-pressed="true"] {
+      background: var(--ink);
+      color: var(--surface);
     }
 
-    .waveform-wrap {
+    .rocker button[data-mode="enhanced"][aria-pressed="true"] {
+      background: var(--enh);
+      color: var(--enh-fg);
+    }
+
+    .waveform-deck {
       position: relative;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      background: var(--surface-alt);
-      overflow: hidden;
+      border: 2px solid var(--rule);
+      background: var(--recess);
       cursor: pointer;
+    }
+
+    .deck-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.4rem 0.75rem;
+      border-bottom: 1.5px solid var(--rule-soft);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    .deck-mode-label[data-mode="enhanced"] {
+      color: var(--enh);
     }
 
     canvas {
       display: block;
       width: 100%;
-      height: 112px;
+      height: 132px;
     }
 
-    .controls {
+    .transport {
       display: grid;
       grid-template-columns: auto 1fr auto;
       align-items: center;
-      gap: 0.85rem;
-    }
-
-    .btn {
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 0.5rem 0.95rem;
-      font: inherit;
-      font-size: 0.88rem;
-      font-weight: 600;
-      background: var(--surface-alt);
-      color: var(--text);
-      cursor: pointer;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.4rem;
-    }
-
-    .btn.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: var(--accent-fg);
-    }
-
-    .btn:focus-visible,
-    .segmented button:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
+      gap: 0.9rem;
     }
 
     .time {
+      font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
       font-size: 0.84rem;
-      color: var(--muted);
-      min-width: 84px;
+      font-weight: 700;
+      min-width: 96px;
       text-align: right;
     }
 
-    input[type="range"] {
-      width: 100%;
-      margin: 0;
-      cursor: pointer;
-    }
-
-    @supports not (accent-color: auto) {
-      input[type="range"] {
-        appearance: none;
-        background: transparent;
-      }
-      input[type="range"]::-webkit-slider-runnable-track {
-        height: 6px;
-        border-radius: 999px;
-        background: linear-gradient(to right, var(--accent) var(--progress, 0%), var(--border) var(--progress, 0%));
-      }
-      input[type="range"]::-webkit-slider-thumb {
-        appearance: none;
-        width: 14px;
-        height: 14px;
-        border-radius: 50%;
-        background: var(--accent);
-        margin-top: -4px;
-      }
-    }
-
-    .hint {
+    .shortcuts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1rem;
       margin: 0;
       font-size: 0.8rem;
       color: var(--muted);
+    }
+
+    kbd {
+      display: inline-block;
+      padding: 0.08rem 0.4rem;
+      border: 1.5px solid var(--rule);
+      background: var(--recess);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    button:focus-visible,
+    a:focus-visible,
+    input:focus-visible {
+      outline: 2.5px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .icon {
+      width: 16px;
+      height: 16px;
+      flex: none;
     }
 
     [hidden] { display: none !important; }
   </style>
 </head>
 <body>
-  <main>
-    <header>
-      <h1>Audio Cleanser</h1>
-      <p>DeepFilterNet 3 · 48 kHz OLA Pipeline · Broadcast Mastering</p>
+  <div class="workbench">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Audio Cleanser</h1>
+        <span class="brand-spec">48 kHz OLA · 2-Pass EBU R128</span>
+      </div>
+      <div class="topbar-right">
+        <span class="status-chip" id="runtime-chip">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="runtime-label">DEEPFILTERNET 3</span>
+        </span>
+        <button type="button" class="btn compact-btn" id="theme-toggle" aria-label="Toggle light or dark theme">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <circle cx="12" cy="12" r="5"></circle>
+            <path d="M12 1v3M12 20v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M1 12h3M20 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"></path>
+          </svg>
+          <span id="theme-label">Theme</span>
+        </button>
+      </div>
     </header>
 
-    <section class="card">
-      <fieldset class="profiles">
-        <legend>Enhancement Engine</legend>
-        <div class="profile-grid" id="engine-grid" role="radiogroup" aria-label="Enhancement engine">
-          <button type="button" class="profile-btn" role="radio" data-engine="fast" aria-checked="true">
-            <strong>Fast (DeepFilterNet 3)</strong>
-            <span>Local CPU noise removal (~3s, zero GPU)</span>
-          </button>
-          <button type="button" class="profile-btn" id="studio-btn" role="radio" data-engine="studio" aria-checked="false" disabled>
-            <strong>Studio (Remote GPU)</strong>
-            <span id="studio-desc">Set GPU_ENHANCE_URL (e.g. Modal) to enable</span>
-          </button>
+    <div class="workspace">
+      <aside class="rail" aria-label="Processing controls">
+        <section class="rail-section">
+          <h2 class="rail-heading">Voice Profile</h2>
+          <div class="profile-list" id="profile-grid" role="radiogroup" aria-label="Voice profile">
+            <button type="button" class="profile-btn" role="radio" data-profile="podcast" aria-checked="true">
+              <strong>Podcast</strong>
+              <span class="lufs-tag">-18 LUFS</span>
+              <span class="desc">Balanced broadcast clarity, room-mud cut</span>
+            </button>
+            <button type="button" class="profile-btn" role="radio" data-profile="storyteller" aria-checked="false">
+              <strong>Storyteller</strong>
+              <span class="lufs-tag">-18 LUFS</span>
+              <span class="desc">Warm close-mic tone, softened highs</span>
+            </button>
+            <button type="button" class="profile-btn" role="radio" data-profile="trailer" aria-checked="false">
+              <strong>Trailer Narrator</strong>
+              <span class="lufs-tag">-17 LUFS</span>
+              <span class="desc">Deep chest weight, denser punch</span>
+            </button>
+            <button type="button" class="profile-btn" role="radio" data-profile="product_demo" aria-checked="false">
+              <strong>Product Demo</strong>
+              <span class="lufs-tag">-17 LUFS</span>
+              <span class="desc">Crisp presence for laptop &amp; phone speakers</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="rail-section">
+          <div class="rail-heading">
+            <label for="strength-slider">Noise Suppression</label>
+            <output id="strength-value" for="strength-slider">100%</output>
+          </div>
+          <div class="slider-wrap">
+            <input type="range" id="strength-slider" min="20" max="100" step="5" value="100">
+            <div class="slider-ticks" aria-hidden="true">
+              <span>20% subtle</span>
+              <span>60%</span>
+              <span>100% max</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="rail-section">
+          <h2 class="rail-heading">Engine</h2>
+          <div class="engine-grid" id="engine-grid" role="radiogroup" aria-label="Enhancement engine">
+            <button type="button" class="engine-btn" role="radio" data-engine="fast" aria-checked="true">
+              <strong>Local CPU</strong>
+              <span>DeepFilterNet 3</span>
+            </button>
+            <button type="button" class="engine-btn" id="studio-btn" role="radio" data-engine="studio" aria-checked="false" disabled>
+              <strong>Remote GPU</strong>
+              <span id="studio-desc">Unconfigured</span>
+            </button>
+          </div>
+        </section>
+      </aside>
+
+      <main class="stage">
+        <div class="reprocess-bar" id="reprocess-row" hidden>
+          <p>Settings changed — re-run enhancement on this clip?</p>
+          <button type="button" class="btn primary compact-btn" id="reprocess-btn">Re-enhance now</button>
         </div>
-      </fieldset>
-      <fieldset class="profiles">
-        <legend>Voice Profile</legend>
-        <div class="profile-grid" id="profile-grid" role="radiogroup" aria-label="Voice profile">
-          <button type="button" class="profile-btn" role="radio" data-profile="podcast" aria-checked="true">
-            <strong>Podcast</strong>
-            <span>Clean, balanced (-18 LUFS)</span>
-          </button>
-          <button type="button" class="profile-btn" role="radio" data-profile="storyteller" aria-checked="false">
-            <strong>Storyteller</strong>
-            <span>Warm, intimate close-mic</span>
-          </button>
-          <button type="button" class="profile-btn" role="radio" data-profile="trailer" aria-checked="false">
-            <strong>Trailer Narrator</strong>
-            <span>Deep bass, cinematic punch</span>
-          </button>
-          <button type="button" class="profile-btn" role="radio" data-profile="product_demo" aria-checked="false">
-            <strong>Product Demo</strong>
-            <span>Crisp clarity for speakers</span>
-          </button>
-        </div>
-      </fieldset>
-      <div class="strength-row">
-        <label for="strength-slider">Strength</label>
-        <input type="range" id="strength-slider" min="20" max="100" step="5" value="100">
-        <output id="strength-value" for="strength-slider">100%</output>
-      </div>
-      <label class="dropzone" id="dropzone">
-        <input id="file-input" type="file" accept=".wav,.mp3,.m4a,.flac,.ogg,audio/*">
-        <strong>Drop an audio file here or click to browse</strong>
-        <span>WAV, MP3, M4A, FLAC, or OGG (up to 100 MB)</span>
-      </label>
-      <div class="reprocess-row" id="reprocess-row" hidden>
-        <button type="button" class="btn primary" id="reprocess-btn">Re-enhance with selected settings</button>
-      </div>
-    </section>
 
-    <section class="card" id="status-card" hidden>
-      <div class="status-row">
-        <strong id="status-text" role="status" aria-live="polite">Preparing…</strong>
-        <span class="file-meta" id="file-meta"></span>
-      </div>
-      <progress id="job-progress" max="100" aria-labelledby="status-text"></progress>
-      <p class="error-text" id="error-text" role="alert" hidden></p>
-    </section>
+        <section class="stage-block">
+          <label class="dropzone" id="dropzone">
+            <input id="file-input" type="file" accept=".wav,.mp3,.m4a,.flac,.ogg,audio/*">
+            <span class="drop-icon" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M12 16V4M7 9l5-5 5 5M4 20h16"></path>
+              </svg>
+            </span>
+            <strong class="drop-primary" id="drop-primary">Drop an audio recording or click to browse</strong>
+            <span class="drop-formats">WAV, MP3, M4A, FLAC, OGG · up to 100 MB · stays on this machine</span>
+            <span class="drop-replace-tag">Replace file</span>
+          </label>
+        </section>
 
-    <section class="card player" id="player-card" hidden>
-      <div class="ab-header">
-        <div class="segmented" role="group" aria-label="Audio comparison mode">
-          <button type="button" id="btn-raw" data-mode="raw" aria-pressed="false">Raw</button>
-          <button type="button" id="btn-enh" data-mode="enhanced" aria-pressed="true">Enhanced</button>
-        </div>
-        <span class="file-meta" id="loaded-badge"></span>
-        <a class="btn" id="download-link" download="enhanced.wav">Download WAV</a>
-      </div>
+        <section class="stage-block" id="status-card" hidden>
+          <div class="status-row">
+            <strong id="status-text" role="status" aria-live="polite">Preparing…</strong>
+            <span class="file-meta" id="file-meta"></span>
+          </div>
+          <progress id="job-progress" max="100" aria-labelledby="status-text"></progress>
+          <p class="error-text" id="error-text" role="alert" hidden></p>
+        </section>
 
-      <div class="waveform-wrap" id="waveform-wrap" title="Click to seek">
-        <canvas id="waveform" width="620" height="112"></canvas>
-      </div>
+        <section class="stage-block player" id="player-card" hidden>
+          <div class="ab-toolbar">
+            <div class="rocker" role="group" aria-label="Audio comparison mode">
+              <button type="button" id="btn-raw" data-mode="raw" aria-pressed="false">Raw</button>
+              <button type="button" id="btn-enh" data-mode="enhanced" aria-pressed="true">Enhanced</button>
+            </div>
+            <a class="btn" id="download-link" download="enhanced.wav">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <path d="M12 4v12M7 11l5 5 5-5M4 20h16"></path>
+              </svg>
+              Download WAV
+            </a>
+          </div>
 
-      <div class="controls">
-        <button type="button" class="btn primary" id="play-btn">Play</button>
-        <input type="range" id="scrubber" min="0" max="1000" value="0" aria-label="Playback position">
-        <span class="time" id="time-display">0:00 / 0:00</span>
-      </div>
+          <div class="waveform-deck" id="waveform-wrap" title="Click anywhere on waveform to seek">
+            <div class="deck-header">
+              <span class="deck-mode-label" id="deck-mode-label" data-mode="enhanced">ENHANCED SIGNAL</span>
+              <span class="file-meta" id="loaded-badge"></span>
+            </div>
+            <canvas id="waveform" width="640" height="132"></canvas>
+          </div>
 
-      <p class="hint">Shortcuts: <strong>Space</strong> Play/Pause · <strong>A</strong> toggle Raw / Enhanced</p>
-    </section>
-  </main>
+          <div class="transport">
+            <button type="button" class="btn primary" id="play-btn">
+              <svg class="icon" id="play-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="6,4 20,12 6,20"></polygon>
+              </svg>
+              <span id="play-label">Play</span>
+            </button>
+            <input type="range" id="scrubber" min="0" max="1000" value="0" aria-label="Playback position">
+            <span class="time" id="time-display">0:00 / 0:00</span>
+          </div>
+
+          <p class="shortcuts">
+            <span><kbd>Space</kbd> Play / Pause</span>
+            <span><kbd>A</kbd> Flip Raw / Enhanced</span>
+          </p>
+        </section>
+      </main>
+    </div>
+  </div>
 
   <script>
     const dropzone = document.getElementById("dropzone");
+    const dropPrimary = document.getElementById("drop-primary");
     const fileInput = document.getElementById("file-input");
     const engineGrid = document.getElementById("engine-grid");
     const profileGrid = document.getElementById("profile-grid");
@@ -542,13 +989,18 @@
     const playerCard = document.getElementById("player-card");
     const btnRaw = document.getElementById("btn-raw");
     const btnEnh = document.getElementById("btn-enh");
+    const deckModeLabel = document.getElementById("deck-mode-label");
     const loadedBadge = document.getElementById("loaded-badge");
     const downloadLink = document.getElementById("download-link");
     const playBtn = document.getElementById("play-btn");
+    const playIcon = document.getElementById("play-icon");
+    const playLabel = document.getElementById("play-label");
     const scrubber = document.getElementById("scrubber");
     const timeDisplay = document.getElementById("time-display");
     const canvas = document.getElementById("waveform");
     const ctx2d = canvas.getContext("2d");
+    const themeToggle = document.getElementById("theme-toggle");
+    const themeLabel = document.getElementById("theme-label");
 
     const state = {
       audioCtx: null,
@@ -579,6 +1031,37 @@
       return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
     };
 
+    function getEffectiveTheme() {
+      const explicit = document.documentElement.getAttribute("data-theme");
+      if (explicit) return explicit;
+      return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+
+    function syncThemeLabel() {
+      themeLabel.textContent = getEffectiveTheme() === "dark" ? "Paper" : "Carbon";
+    }
+
+    const savedTheme = localStorage.getItem("ac-theme");
+    if (savedTheme === "light" || savedTheme === "dark") {
+      document.documentElement.setAttribute("data-theme", savedTheme);
+    }
+    syncThemeLabel();
+
+    themeToggle.addEventListener("click", () => {
+      const next = getEffectiveTheme() === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      localStorage.setItem("ac-theme", next);
+      syncThemeLabel();
+      drawWaveform(currentPosition());
+    });
+
+    function setPlayButtonState(isPlaying) {
+      playLabel.textContent = isPlaying ? "Pause" : "Play";
+      playIcon.innerHTML = isPlaying
+        ? '<rect x="5" y="4" width="5" height="16"></rect><rect x="14" y="4" width="5" height="16"></rect>'
+        : '<polygon points="6,4 20,12 6,20"></polygon>';
+    }
+
     function setError(msg) {
       errorText.textContent = msg;
       errorText.hidden = false;
@@ -606,7 +1089,7 @@
       if (resetOffset) state.offset = 0;
       if (state.rafId) cancelAnimationFrame(state.rafId);
       state.rafId = null;
-      playBtn.textContent = "Play";
+      setPlayButtonState(false);
       renderPlayerUI();
     }
 
@@ -619,7 +1102,6 @@
         state.rawGain.gain.setValueAtTime(rawTarget, now);
         state.enhGain.gain.setValueAtTime(enhTarget, now);
       } else {
-        // 15ms crossfade avoids clicks when flipping Raw <-> Enhanced mid-speech.
         state.rawGain.gain.cancelScheduledValues(now);
         state.enhGain.gain.cancelScheduledValues(now);
         state.rawGain.gain.setValueAtTime(state.rawGain.gain.value, now);
@@ -633,6 +1115,8 @@
       state.mode = mode;
       btnRaw.setAttribute("aria-pressed", String(mode === "raw"));
       btnEnh.setAttribute("aria-pressed", String(mode === "enhanced"));
+      deckModeLabel.dataset.mode = mode;
+      deckModeLabel.textContent = mode === "enhanced" ? "ENHANCED SIGNAL" : "RAW INPUT SIGNAL";
       applyModeGains(false);
       drawWaveform(currentPosition());
     }
@@ -676,7 +1160,7 @@
       enhSrc.start(when, state.offset);
       state.startTime = when;
       state.playing = true;
-      playBtn.textContent = "Pause";
+      setPlayButtonState(true);
 
       enhSrc.onended = () => {
         if (state.playing && currentPosition() >= state.duration - 0.05) {
@@ -700,7 +1184,7 @@
       if (wasPlaying) startPlayback();
     }
 
-    function extractPeaks(buffer, bins = 180) {
+    function extractPeaks(buffer, bins = 160) {
       const ch = buffer.getChannelData(0);
       const step = Math.max(1, Math.floor(ch.length / bins));
       const peaks = new Float32Array(bins);
@@ -725,12 +1209,14 @@
       if (!peaks) return;
 
       const styles = getComputedStyle(document.documentElement);
-      const activeColor = styles.getPropertyValue(state.mode === "enhanced" ? "--enh" : "--accent").trim();
-      const restColor = styles.getPropertyValue("--border").trim();
+      const activeColor = styles.getPropertyValue(state.mode === "enhanced" ? "--enh" : "--ink").trim();
+      const restColor = styles.getPropertyValue("--wave-rest").trim();
+      const zeroLineColor = styles.getPropertyValue("--rule-soft").trim();
+      const cursorColor = styles.getPropertyValue("--accent").trim();
 
       const dpr = window.devicePixelRatio || 1;
-      const w = canvas.clientWidth || 620;
-      const h = canvas.clientHeight || 112;
+      const w = canvas.clientWidth || 640;
+      const h = canvas.clientHeight || 132;
       if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
         canvas.width = Math.floor(w * dpr);
         canvas.height = Math.floor(h * dpr);
@@ -742,12 +1228,21 @@
       const barW = w / peaks.length;
       const mid = h / 2;
 
+      // Center zero-line
+      ctx2d.fillStyle = zeroLineColor;
+      ctx2d.fillRect(0, mid - 0.5, w, 1);
+
       for (let i = 0; i < peaks.length; i++) {
-        const barH = Math.max(3, peaks[i] * (h - 20));
+        const barH = Math.max(4, peaks[i] * (h - 24));
         const x = i * barW;
         ctx2d.fillStyle = (i / peaks.length) <= ratio ? activeColor : restColor;
-        ctx2d.fillRect(x + 0.5, mid - barH / 2, Math.max(1.5, barW - 1.5), barH);
+        ctx2d.fillRect(Math.floor(x) + 0.5, Math.round(mid - barH / 2), Math.max(2, Math.floor(barW) - 1), Math.round(barH));
       }
+
+      // Crisp playhead needle
+      const cx = Math.round(ratio * w);
+      ctx2d.fillStyle = cursorColor;
+      ctx2d.fillRect(cx - 1, 0, 2, h);
     }
 
     function renderPlayerUI() {
@@ -775,9 +1270,11 @@
       clearError();
       playerCard.hidden = true;
       statusCard.hidden = false;
-      fileMeta.textContent = `${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)`;
+      dropzone.classList.add("compact");
+      dropPrimary.textContent = `${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)`;
+      fileMeta.textContent = `${activeProfile.replace("_", " ")} · ${Math.round(activeStrength * 100)}%`;
       statusText.textContent = "Creating job…";
-      progressEl.removeAttribute("value"); // Indeterminate while creating + uploading
+      progressEl.removeAttribute("value");
 
       try {
         const createResp = await fetch("/jobs", {
@@ -807,8 +1304,8 @@
         }
 
         statusText.textContent = activeEngine === "studio"
-          ? "Queued for Studio (Remote GPU)…"
-          : "Queued for DeepFilterNet 3…";
+          ? "Running Studio GPU enhancement…"
+          : "Enhancing with DeepFilterNet 3…";
         const startResp = await fetch(`/jobs/${job.job_id}/start`, { method: "POST" });
         if (!startResp.ok) {
           const err = await startResp.json().catch(() => ({}));
@@ -840,7 +1337,7 @@
           };
         });
 
-        statusText.textContent = "Loading A/B buffers…";
+        statusText.textContent = "Decoding A/B buffers…";
         const finalResp = await fetch(`/jobs/${job.job_id}`);
         const finalJob = await finalResp.json();
         if (!finalJob.download_url) throw new Error("Missing download URL");
@@ -869,56 +1366,37 @@
 
         const baseName = file.name.replace(/\.[^.]+$/, "");
         downloadLink.href = finalJob.download_url;
-        downloadLink.download = `${baseName}_${activeEngine}_${activeProfile}.wav`;
+        downloadLink.download = `${baseName}_${activeProfile}.wav`;
 
         state.lastProcessedKey = `${activeEngine}:${activeProfile}:${activeStrength}`;
-        loadedBadge.textContent = `Loaded: ${activeEngine.toUpperCase()} · ${activeProfile.replace("_", " ")} · ${Math.round(activeStrength * 100)}%`;
+        loadedBadge.textContent = `${activeProfile.replace("_", " ").toUpperCase()} · ${Math.round(activeStrength * 100)}%`;
         progressEl.value = 100;
-        statusText.textContent = `Enhanced (${activeEngine} · ${activeProfile.replace("_", " ")}) — ready for A/B comparison`;
+        statusCard.hidden = true;
         playerCard.hidden = false;
         setMode("enhanced");
         renderPlayerUI();
       } catch (err) {
-        statusText.textContent = "Failed";
+        statusText.textContent = "Enhancement failed";
         setError(err instanceof Error ? err.message : String(err));
       }
     }
-
-    fileInput.addEventListener("change", () => handleFile(fileInput.files?.[0]));
 
     function updateReprocessVisibility() {
       const key = `${state.engine}:${state.profile}:${state.strength}`;
       reprocessRow.hidden = !(state.lastFile && state.lastProcessedKey !== key);
     }
 
-    strengthSlider.addEventListener("input", () => {
-      const pct = Number(strengthSlider.value);
-      state.strength = pct / 100;
-      strengthValue.textContent = `${pct}%`;
-      strengthSlider.style.setProperty("--progress", `${((pct - 20) / 80) * 100}%`);
-      updateReprocessVisibility();
-    });
+    fileInput.addEventListener("change", () => handleFile(fileInput.files?.[0]));
 
     engineGrid.addEventListener("click", (e) => {
-      const btn = e.target.closest(".profile-btn");
+      const btn = e.target.closest(".engine-btn");
       if (!btn || btn.disabled) return;
       state.engine = btn.dataset.engine;
-      for (const b of engineGrid.querySelectorAll(".profile-btn")) {
+      for (const b of engineGrid.querySelectorAll(".engine-btn")) {
         b.setAttribute("aria-checked", String(b === btn));
       }
       updateReprocessVisibility();
     });
-
-    fetch("/health")
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.studio_enabled) {
-          const studioBtn = document.getElementById("studio-btn");
-          studioBtn.disabled = false;
-          document.getElementById("studio-desc").textContent = "Serverless GPU dereverb + studio rebuild (~3s)";
-        }
-      })
-      .catch(() => {});
 
     profileGrid.addEventListener("click", (e) => {
       const btn = e.target.closest(".profile-btn");
@@ -927,6 +1405,14 @@
       for (const b of profileGrid.querySelectorAll(".profile-btn")) {
         b.setAttribute("aria-checked", String(b === btn));
       }
+      updateReprocessVisibility();
+    });
+
+    strengthSlider.addEventListener("input", () => {
+      const pct = Number(strengthSlider.value);
+      state.strength = pct / 100;
+      strengthValue.textContent = `${pct}%`;
+      strengthSlider.style.setProperty("--progress", `${((pct - 20) / 80) * 100}%`);
       updateReprocessVisibility();
     });
 
@@ -975,8 +1461,23 @@
     });
 
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+      syncThemeLabel();
       drawWaveform(currentPosition());
     });
+
+    fetch("/health")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.mode === "local") {
+          document.getElementById("runtime-label").textContent = "LOCAL · DFNET 3";
+        }
+        if (data.studio_enabled) {
+          const studioBtn = document.getElementById("studio-btn");
+          studioBtn.disabled = false;
+          document.getElementById("studio-desc").textContent = "Serverless GPU";
+        }
+      })
+      .catch(() => {});
   </script>
 </body>
 </html>
