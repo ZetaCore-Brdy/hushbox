@@ -849,22 +849,22 @@
           <div class="profile-list" id="profile-grid" role="radiogroup" aria-label="Voice profile">
             <button type="button" class="profile-btn" role="radio" data-profile="podcast" aria-checked="true">
               <strong>Podcast</strong>
-              <span class="lufs-tag">-18 LUFS</span>
+              <span class="lufs-tag">-16 LUFS</span>
               <span class="desc">Balanced broadcast clarity, room-mud cut</span>
             </button>
             <button type="button" class="profile-btn" role="radio" data-profile="storyteller" aria-checked="false">
               <strong>Storyteller</strong>
-              <span class="lufs-tag">-18 LUFS</span>
+              <span class="lufs-tag">-16 LUFS</span>
               <span class="desc">Warm close-mic tone, softened highs</span>
             </button>
             <button type="button" class="profile-btn" role="radio" data-profile="trailer" aria-checked="false">
               <strong>Trailer Narrator</strong>
-              <span class="lufs-tag">-17 LUFS</span>
+              <span class="lufs-tag">-15 LUFS</span>
               <span class="desc">Deep chest weight, denser punch</span>
             </button>
             <button type="button" class="profile-btn" role="radio" data-profile="product_demo" aria-checked="false">
               <strong>Product Demo</strong>
-              <span class="lufs-tag">-17 LUFS</span>
+              <span class="lufs-tag">-15 LUFS</span>
               <span class="desc">Crisp presence for laptop &amp; phone speakers</span>
             </button>
           </div>
@@ -1094,24 +1094,26 @@
     }
 
     function applyModeGains(instant = false) {
-      if (!state.audioCtx || !state.rawGain || !state.enhGain) return;
+      if (!state.audioCtx || !state.enhGain) return;
       const now = state.audioCtx.currentTime;
       const rawTarget = state.mode === "raw" ? 1 : 0;
       const enhTarget = state.mode === "enhanced" ? 1 : 0;
-      if (instant) {
-        state.rawGain.gain.setValueAtTime(rawTarget, now);
-        state.enhGain.gain.setValueAtTime(enhTarget, now);
-      } else {
-        state.rawGain.gain.cancelScheduledValues(now);
-        state.enhGain.gain.cancelScheduledValues(now);
-        state.rawGain.gain.setValueAtTime(state.rawGain.gain.value, now);
-        state.enhGain.gain.setValueAtTime(state.enhGain.gain.value, now);
-        state.rawGain.gain.linearRampToValueAtTime(rawTarget, now + 0.015);
-        state.enhGain.gain.linearRampToValueAtTime(enhTarget, now + 0.015);
-      }
+      const setGain = (g, target) => {
+        if (!g) return;
+        if (instant) {
+          g.gain.setValueAtTime(target, now);
+        } else {
+          g.gain.cancelScheduledValues(now);
+          g.gain.setValueAtTime(g.gain.value, now);
+          g.gain.linearRampToValueAtTime(target, now + 0.015);
+        }
+      };
+      setGain(state.rawGain, rawTarget);
+      setGain(state.enhGain, enhTarget);
     }
 
     function setMode(mode) {
+      if (mode === "raw" && !state.rawBuffer) return;
       state.mode = mode;
       btnRaw.setAttribute("aria-pressed", String(mode === "raw"));
       btnEnh.setAttribute("aria-pressed", String(mode === "enhanced"));
@@ -1127,7 +1129,7 @@
     }
 
     async function startPlayback() {
-      if (!state.rawBuffer || !state.enhBuffer) return;
+      if (!state.enhBuffer) return;
       if (!state.audioCtx) {
         state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       }
@@ -1139,15 +1141,19 @@
       }
 
       const ac = state.audioCtx;
-      const rawSrc = ac.createBufferSource();
       const enhSrc = ac.createBufferSource();
-      rawSrc.buffer = state.rawBuffer;
       enhSrc.buffer = state.enhBuffer;
-
-      const rawGain = ac.createGain();
       const enhGain = ac.createGain();
-      rawSrc.connect(rawGain).connect(ac.destination);
       enhSrc.connect(enhGain).connect(ac.destination);
+
+      let rawSrc = null;
+      let rawGain = null;
+      if (state.rawBuffer) {
+        rawSrc = ac.createBufferSource();
+        rawSrc.buffer = state.rawBuffer;
+        rawGain = ac.createGain();
+        rawSrc.connect(rawGain).connect(ac.destination);
+      }
 
       state.rawSource = rawSrc;
       state.enhSource = enhSrc;
@@ -1156,7 +1162,7 @@
       applyModeGains(true);
 
       const when = ac.currentTime + 0.01;
-      rawSrc.start(when, state.offset);
+      if (rawSrc) rawSrc.start(when, state.offset);
       enhSrc.start(when, state.offset);
       state.startTime = when;
       state.playing = true;
@@ -1352,17 +1358,26 @@
         if (!state.audioCtx) {
           state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         }
-        const [rawBuf, enhBuf] = await Promise.all([
-          state.audioCtx.decodeAudioData(rawBytes),
-          state.audioCtx.decodeAudioData(enhBytes),
-        ]);
+        const enhBuf = await state.audioCtx.decodeAudioData(enhBytes);
+        let rawBuf = null;
+        try {
+          rawBuf = await state.audioCtx.decodeAudioData(rawBytes);
+        } catch {
+          if (finalJob.raw_url) {
+            const rawWavResp = await fetch(finalJob.raw_url);
+            if (rawWavResp.ok) {
+              rawBuf = await state.audioCtx.decodeAudioData(await rawWavResp.arrayBuffer()).catch(() => null);
+            }
+          }
+        }
 
         state.rawBuffer = rawBuf;
         state.enhBuffer = enhBuf;
-        state.rawPeaks = extractPeaks(rawBuf);
+        state.rawPeaks = rawBuf ? extractPeaks(rawBuf) : null;
         state.enhPeaks = extractPeaks(enhBuf);
-        state.duration = Math.min(rawBuf.duration, enhBuf.duration);
+        state.duration = rawBuf ? Math.min(rawBuf.duration, enhBuf.duration) : enhBuf.duration;
         state.offset = 0;
+        btnRaw.disabled = !rawBuf;
 
         const baseName = file.name.replace(/\.[^.]+$/, "");
         downloadLink.href = finalJob.download_url;

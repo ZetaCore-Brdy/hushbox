@@ -9,7 +9,14 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packages"))
 
 from audio_core.chunking import Chunk, split_audio, stitch_chunks
-from audio_core.mastering import limit_peak, prelevel_input, remove_dc_offset
+from audio_core.mastering import (
+    add_studio_width,
+    apply_subtle_warmth,
+    compute_adaptive_eq,
+    limit_peak,
+    prelevel_input,
+    remove_dc_offset,
+)
 from audio_core.pipeline import enhance_buffer
 from audio_core.profiles import PROFILES, get_profile
 
@@ -85,9 +92,29 @@ class TestAudioCore(unittest.TestCase):
 
     def test_profiles_registry_and_validation(self) -> None:
         self.assertEqual(set(PROFILES.keys()), {"podcast", "storyteller", "trailer", "product_demo"})
-        self.assertEqual(get_profile("trailer").target_lufs, -17.0)
+        self.assertEqual(get_profile("trailer").target_lufs, -15.0)
         with self.assertRaises(ValueError):
             get_profile("nonexistent")
+
+    def test_adaptive_eq_warmth_and_mono_compatible_studio_width(self) -> None:
+        sr = 48000
+        t = np.arange(sr * 2, dtype=np.float32) / sr
+        # Boomy, dull signal (strong 190 Hz, almost zero >2.5 kHz) should trigger cut + presence lift.
+        boomy_dull = (0.3 * np.sin(2 * np.pi * 190 * t) + 0.05 * np.sin(2 * np.pi * 600 * t))[:, np.newaxis]
+        eq = compute_adaptive_eq(boomy_dull, sr)
+        self.assertIn("equalizer=f=195", eq)
+        self.assertIn("equalizer=f=3600", eq)
+
+        warm = apply_subtle_warmth(boomy_dull)
+        self.assertEqual(warm.shape, boomy_dull.shape)
+        self.assertLessEqual(float(np.max(np.abs(warm))), 1.0)
+
+        stereo = add_studio_width(warm, sr)
+        self.assertEqual(stereo.shape, (sr * 2, 2))
+        # Mid-Side stereo must sum back to the exact original mono signal with zero comb-filtering.
+        mono_sum = 0.5 * (stereo[:, 0] + stereo[:, 1])
+        np.testing.assert_allclose(mono_sum, warm[:, 0], atol=1e-5)
+        self.assertGreater(float(np.max(np.abs(stereo[:, 0] - stereo[:, 1]))), 1e-4)
 
 
 if __name__ == "__main__":

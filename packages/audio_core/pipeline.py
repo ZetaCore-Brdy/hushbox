@@ -16,7 +16,14 @@ from audio_core.io import (
     read_wav,
     write_wav,
 )
-from audio_core.mastering import master_audio, prelevel_input, remove_dc_offset
+from audio_core.mastering import (
+    add_studio_width,
+    apply_subtle_warmth,
+    compute_adaptive_eq,
+    master_audio,
+    prelevel_input,
+    remove_dc_offset,
+)
 from audio_core.profiles import get_profile
 
 EnhancerFn = Callable[[np.ndarray, int], np.ndarray]
@@ -116,9 +123,19 @@ def enhance_file(
             apply_mastering=False,
             on_chunk_done=on_chunk_done,
         )
-        write_wav(stitched_wav, stitched, sr)
 
-        apply_ffmpeg_filter(stitched_wav, shaped_wav, voice_profile.ffmpeg_filter)
+        # Measure denoised speech spectrum for adaptive EQ, add gentle warmth, then widen to studio stereo.
+        adaptive_eq = compute_adaptive_eq(stitched, sr)
+        warm = apply_subtle_warmth(stitched)
+        stereo = add_studio_width(warm, sr)
+        write_wav(stitched_wav, stereo, sr)
+
+        filter_chain = (
+            f"{adaptive_eq},{voice_profile.ffmpeg_filter}"
+            if adaptive_eq
+            else voice_profile.ffmpeg_filter
+        )
+        apply_ffmpeg_filter(stitched_wav, shaped_wav, filter_chain)
         loudnorm_2pass_with_ffmpeg(
             shaped_wav,
             mastered_out,

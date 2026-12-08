@@ -34,6 +34,7 @@ if str(ROOT_DIR / "packages") not in sys.path:
     sys.path.insert(0, str(ROOT_DIR / "packages"))
 
 from audio_core.enhancers import deepfilternet_enhancer, remote_gpu_enhancer
+from audio_core.io import export_with_ffmpeg
 from audio_core.pipeline import enhance_file
 from audio_core.profiles import PROFILES
 
@@ -114,6 +115,11 @@ def _run_job_sync(
             max_duration_seconds=MAX_DURATION_SECONDS,
             on_chunk_done=on_chunk,
         )
+        # Also write a browser-universal 16-bit WAV copy of the raw input for A/B playback
+        # in browsers that cannot decode AAC/.m4a natively via Web Audio decodeAudioData.
+        raw_wav = dst.parent / "raw.wav"
+        if src.suffix.lower() != ".wav":
+            export_with_ffmpeg(src, raw_wav)
         _publish(job_id, "COMPLETED", 100)
     except Exception as exc:
         _publish(job_id, "FAILED", 0, error=str(exc))
@@ -295,6 +301,8 @@ async def get_job(job_id: str, request: Request) -> dict[str, object]:
     if row["status"] == "COMPLETED":
         base = str(request.base_url).rstrip("/")
         payload["download_url"] = f"{base}/local-files/{job_id}/{row['output_name']}"
+        if (STORAGE_DIR / job_id / "raw.wav").is_file():
+            payload["raw_url"] = f"{base}/local-files/{job_id}/raw.wav"
     return payload
 
 
