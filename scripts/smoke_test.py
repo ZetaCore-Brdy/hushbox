@@ -9,7 +9,11 @@ import wave
 
 import numpy as np
 
-API_BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000"
+API_BASE = "http://localhost:8000"
+RUN_STUDIO = "--studio" in sys.argv
+for arg in sys.argv[1:]:
+    if arg.startswith("http"):
+        API_BASE = arg
 
 
 def _make_wav_bytes(seconds: float = 4.0, sr: int = 48000) -> bytes:
@@ -114,12 +118,18 @@ def main() -> None:
     _check_cors()
     _check_corrupt_rejection()
 
-    job = _http_json("POST", f"{API_BASE}/jobs", {"filename": "smoke.wav", "profile": "trailer"})
-    assert job.get("profile") == "trailer", job
+    mode = "studio" if RUN_STUDIO else "fast"
+    duration = 2.0 if RUN_STUDIO else 4.0
+    job = _http_json(
+        "POST",
+        f"{API_BASE}/jobs",
+        {"filename": "smoke.wav", "profile": "trailer", "mode": mode},
+    )
+    assert job.get("profile") == "trailer" and job.get("mode") == mode, job
     job_id = job["job_id"]
-    print(f"Created job {job_id}")
+    print(f"Created job {job_id} (mode={mode})")
 
-    wav_bytes = _make_wav_bytes()
+    wav_bytes = _make_wav_bytes(seconds=duration)
     put_req = urllib.request.Request(
         job["upload_url"],
         data=wav_bytes,
@@ -133,7 +143,7 @@ def main() -> None:
     _http_json("POST", f"{API_BASE}/jobs/{job_id}/start")
     print("Started job, streaming SSE events...")
 
-    with urllib.request.urlopen(f"{API_BASE}/jobs/{job_id}/events", timeout=120) as resp:
+    with urllib.request.urlopen(f"{API_BASE}/jobs/{job_id}/events", timeout=300) as resp:
         for raw_line in resp:
             line = raw_line.decode().strip()
             if not line.startswith("data:"):

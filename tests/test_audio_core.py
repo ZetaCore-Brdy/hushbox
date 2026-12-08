@@ -96,7 +96,7 @@ class TestAudioCore(unittest.TestCase):
 
     def test_profiles_registry_and_validation(self) -> None:
         self.assertEqual(set(PROFILES.keys()), {"podcast", "storyteller", "trailer", "product_demo"})
-        self.assertEqual(get_profile("trailer").target_lufs, -14.0)
+        self.assertEqual(get_profile("trailer").target_lufs, -17.0)
         with self.assertRaises(ValueError):
             get_profile("nonexistent")
 

@@ -18,6 +18,7 @@ from apps.config import s3_client, settings
 from audio_core.profiles import PROFILES
 
 ALLOWED_EXTS = {".wav", ".mp3", ".m4a", ".flac", ".ogg"}
+ALLOWED_MODES = {"fast", "studio"}
 INDEX_HTML = Path(__file__).resolve().parent / "static" / "index.html"
 
 SCHEMA_SQL = """
@@ -26,6 +27,8 @@ CREATE TABLE IF NOT EXISTS jobs (
     status TEXT NOT NULL,
     progress INTEGER NOT NULL DEFAULT 0,
     profile TEXT NOT NULL DEFAULT 'podcast',
+    mode TEXT NOT NULL DEFAULT 'fast',
+    strength REAL NOT NULL DEFAULT 0.8,
     input_key TEXT NOT NULL,
     output_key TEXT NOT NULL,
     error TEXT,
@@ -33,6 +36,8 @@ CREATE TABLE IF NOT EXISTS jobs (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS profile TEXT NOT NULL DEFAULT 'podcast';
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'fast';
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS strength REAL NOT NULL DEFAULT 0.8;
 """
 
 
@@ -80,6 +85,8 @@ app.add_middleware(
 class CreateJobRequest(BaseModel):
     filename: str
     profile: str = "podcast"
+    mode: str = "fast"
+    strength: float = 0.8
 
 
 @app.get("/", include_in_schema=False)
@@ -88,8 +95,8 @@ async def index() -> FileResponse:
 
 
 @app.get("/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
+async def health() -> dict[str, object]:
+    return {"status": "ok", "studio_enabled": bool(settings.gpu_enhance_url)}
 
 
 @app.get("/profiles")
@@ -113,6 +120,18 @@ async def create_job(req: CreateJobRequest) -> dict[str, str]:
             status_code=400,
             detail=f"Unknown profile '{req.profile}'. Allowed: {sorted(PROFILES)}",
         )
+    if req.mode not in ALLOWED_MODES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unknown mode '{req.mode}'. Allowed: {sorted(ALLOWED_MODES)}",
+        )
+    if req.mode == "studio" and not settings.gpu_enhance_url:
+        raise HTTPException(
+            status_code=400,
+            detail="Studio mode requires GPU_ENHANCE_URL (e.g., Modal serverless GPU endpoint)",
+        )
+    if not (0.0 <= req.strength <= 1.0):
+        raise HTTPException(status_code=400, detail="strength must be between 0.0 and 1.0")
 
     job_id = str(uuid.uuid4())
     input_key = f"jobs/{job_id}/input{ext}"
@@ -120,8 +139,8 @@ async def create_job(req: CreateJobRequest) -> dict[str, str]:
 
     with psycopg.connect(settings.database_url, autocommit=True) as conn:
         conn.execute(
-            "INSERT INTO jobs (id, status, progress, profile, input_key, output_key) VALUES (%s, %s, 0, %s, %s, %s)",
-            (job_id, "PENDING_UPLOAD", req.profile, input_key, output_key),
+            "INSERT INTO jobs (id, status, progress, profile, mode, strength, input_key, output_key) VALUES (%s, %s, 0, %s, %s, %s, %s, %s)",
+            (job_id, "PENDING_UPLOAD", req.profile, req.mode, req.strength, input_key, output_key),
         )
 
     upload_url = s3_client(public=True).generate_presigned_url(
@@ -132,6 +151,8 @@ async def create_job(req: CreateJobRequest) -> dict[str, str]:
     return {
         "job_id": job_id,
         "profile": req.profile,
+        "mode": req.mode,
+        "strength": str(req.strength),
         "upload_url": upload_url,
         "input_key": input_key,
         "output_key": output_key,
@@ -142,13 +163,13 @@ async def create_job(req: CreateJobRequest) -> dict[str, str]:
 async def start_job(job_id: str) -> dict[str, str]:
     with psycopg.connect(settings.database_url, autocommit=True) as conn:
         row = conn.execute(
-            "SELECT input_key, output_key, profile FROM jobs WHERE id = %s",
+            "SELECT input_key, output_key, profile, mode, strength FROM jobs WHERE id = %s",
             (job_id,),
         ).fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="Job not found")
 
-        input_key, output_key, profile = row
+        input_key, output_key, profile, mode, strength = row
         try:
             head = s3_client().head_object(Bucket=settings.s3_bucket, Key=input_key)
         except ClientError as exc:
@@ -168,26 +189,29 @@ async def start_job(job_id: str) -> dict[str, str]:
             (job_id,),
         )
 
-    await app.state.arq.enqueue_job("process_audio_job", job_id, input_key, output_key, profile)
-    return {"job_id": job_id, "status": "QUEUED", "profile": profile}
+    await app.state.arq.enqueue_job(
+        "process_audio_job", job_id, input_key, output_key, profile, mode, float(strength)
+    )
+    return {"job_id": job_id, "status": "QUEUED", "profile": profile, "mode": mode}
 
 
 @app.get("/jobs/{job_id}")
 async def get_job(job_id: str) -> dict[str, object]:
     with psycopg.connect(settings.database_url) as conn:
         row = conn.execute(
-            "SELECT id, status, progress, profile, output_key, error FROM jobs WHERE id = %s",
+            "SELECT id, status, progress, profile, mode, output_key, error FROM jobs WHERE id = %s",
             (job_id,),
         ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Job not found")
 
-    _, status, progress, profile, output_key, error = row
+    _, status, progress, profile, mode, output_key, error = row
     payload: dict[str, object] = {
         "job_id": job_id,
         "status": status,
         "progress": progress,
         "profile": profile,
+        "mode": mode,
         "error": error,
     }
     if status == "COMPLETED":

@@ -62,7 +62,7 @@ def canonicalize_with_ffmpeg(
     channels: int = 1,
     timeout_seconds: int = 300,
 ) -> None:
-    """Decode arbitrary input media to canonical 48 kHz 32-bit float WAV."""
+    """Decode arbitrary input media to canonical 48 kHz 32-bit float WAV with 80 Hz rumble cut."""
     cmd = [
         "ffmpeg",
         "-y",
@@ -71,6 +71,8 @@ def canonicalize_with_ffmpeg(
         "-i",
         str(src),
         "-vn",
+        "-af",
+        "highpass=f=80:poles=2",
         "-ac",
         str(channels),
         "-ar",

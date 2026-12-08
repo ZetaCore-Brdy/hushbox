@@ -188,10 +188,36 @@
       outline-offset: 2px;
     }
 
+    .profile-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
     .reprocess-row {
       margin-top: 0.75rem;
       display: flex;
       justify-content: flex-end;
+    }
+
+    .strength-row {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 0.75rem;
+      margin: 0 0 1rem;
+      font-size: 0.85rem;
+    }
+
+    .strength-row label {
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .strength-row output {
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      min-width: 38px;
+      text-align: right;
     }
 
     .status-row {
@@ -413,16 +439,29 @@
   <main>
     <header>
       <h1>Audio Cleanser</h1>
-      <p>DeepFilterNet 3 · 48 kHz OLA Pipeline · -16 LUFS Mastering</p>
+      <p>DeepFilterNet 3 · 48 kHz OLA Pipeline · Broadcast Mastering</p>
     </header>
 
     <section class="card">
+      <fieldset class="profiles">
+        <legend>Enhancement Engine</legend>
+        <div class="profile-grid" id="engine-grid" role="radiogroup" aria-label="Enhancement engine">
+          <button type="button" class="profile-btn" role="radio" data-engine="fast" aria-checked="true">
+            <strong>Fast (DeepFilterNet 3)</strong>
+            <span>Local CPU noise removal (~3s, zero GPU)</span>
+          </button>
+          <button type="button" class="profile-btn" id="studio-btn" role="radio" data-engine="studio" aria-checked="false" disabled>
+            <strong>Studio (Remote GPU)</strong>
+            <span id="studio-desc">Set GPU_ENHANCE_URL (e.g. Modal) to enable</span>
+          </button>
+        </div>
+      </fieldset>
       <fieldset class="profiles">
         <legend>Voice Profile</legend>
         <div class="profile-grid" id="profile-grid" role="radiogroup" aria-label="Voice profile">
           <button type="button" class="profile-btn" role="radio" data-profile="podcast" aria-checked="true">
             <strong>Podcast</strong>
-            <span>Clean, balanced (-16 LUFS)</span>
+            <span>Clean, balanced (-18 LUFS)</span>
           </button>
           <button type="button" class="profile-btn" role="radio" data-profile="storyteller" aria-checked="false">
             <strong>Storyteller</strong>
@@ -438,13 +477,18 @@
           </button>
         </div>
       </fieldset>
+      <div class="strength-row">
+        <label for="strength-slider">Strength</label>
+        <input type="range" id="strength-slider" min="20" max="100" step="5" value="100">
+        <output id="strength-value" for="strength-slider">100%</output>
+      </div>
       <label class="dropzone" id="dropzone">
         <input id="file-input" type="file" accept=".wav,.mp3,.m4a,.flac,.ogg,audio/*">
         <strong>Drop an audio file here or click to browse</strong>
         <span>WAV, MP3, M4A, FLAC, or OGG (up to 100 MB)</span>
       </label>
       <div class="reprocess-row" id="reprocess-row" hidden>
-        <button type="button" class="btn primary" id="reprocess-btn">Re-enhance with selected profile</button>
+        <button type="button" class="btn primary" id="reprocess-btn">Re-enhance with selected settings</button>
       </div>
     </section>
 
@@ -463,6 +507,7 @@
           <button type="button" id="btn-raw" data-mode="raw" aria-pressed="false">Raw</button>
           <button type="button" id="btn-enh" data-mode="enhanced" aria-pressed="true">Enhanced</button>
         </div>
+        <span class="file-meta" id="loaded-badge"></span>
         <a class="btn" id="download-link" download="enhanced.wav">Download WAV</a>
       </div>
 
@@ -483,7 +528,10 @@
   <script>
     const dropzone = document.getElementById("dropzone");
     const fileInput = document.getElementById("file-input");
+    const engineGrid = document.getElementById("engine-grid");
     const profileGrid = document.getElementById("profile-grid");
+    const strengthSlider = document.getElementById("strength-slider");
+    const strengthValue = document.getElementById("strength-value");
     const reprocessRow = document.getElementById("reprocess-row");
     const reprocessBtn = document.getElementById("reprocess-btn");
     const statusCard = document.getElementById("status-card");
@@ -494,6 +542,7 @@
     const playerCard = document.getElementById("player-card");
     const btnRaw = document.getElementById("btn-raw");
     const btnEnh = document.getElementById("btn-enh");
+    const loadedBadge = document.getElementById("loaded-badge");
     const downloadLink = document.getElementById("download-link");
     const playBtn = document.getElementById("play-btn");
     const scrubber = document.getElementById("scrubber");
@@ -519,8 +568,10 @@
       rafId: null,
       eventSource: null,
       profile: "podcast",
+      engine: "fast",
+      strength: 1.0,
       lastFile: null,
-      lastProcessedProfile: null,
+      lastProcessedKey: null,
     };
 
     const fmtTime = (sec) => {
@@ -712,6 +763,8 @@
       if (!file) return;
       state.lastFile = file;
       const activeProfile = state.profile;
+      const activeEngine = state.engine;
+      const activeStrength = state.strength;
       reprocessRow.hidden = true;
       stopPlayback(true);
       if (state.eventSource) {
@@ -730,7 +783,12 @@
         const createResp = await fetch("/jobs", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ filename: file.name, profile: activeProfile }),
+          body: JSON.stringify({
+            filename: file.name,
+            profile: activeProfile,
+            mode: activeEngine,
+            strength: activeStrength,
+          }),
         });
         if (!createResp.ok) {
           const err = await createResp.json().catch(() => ({}));
@@ -748,7 +806,9 @@
           throw new Error(`Upload failed (HTTP ${putResp.status})`);
         }
 
-        statusText.textContent = "Queued for DeepFilterNet 3…";
+        statusText.textContent = activeEngine === "studio"
+          ? "Queued for Studio (Remote GPU)…"
+          : "Queued for DeepFilterNet 3…";
         const startResp = await fetch(`/jobs/${job.job_id}/start`, { method: "POST" });
         if (!startResp.ok) {
           const err = await startResp.json().catch(() => ({}));
@@ -809,11 +869,12 @@
 
         const baseName = file.name.replace(/\.[^.]+$/, "");
         downloadLink.href = finalJob.download_url;
-        downloadLink.download = `${baseName}_${activeProfile}.wav`;
+        downloadLink.download = `${baseName}_${activeEngine}_${activeProfile}.wav`;
 
-        state.lastProcessedProfile = activeProfile;
+        state.lastProcessedKey = `${activeEngine}:${activeProfile}:${activeStrength}`;
+        loadedBadge.textContent = `Loaded: ${activeEngine.toUpperCase()} · ${activeProfile.replace("_", " ")} · ${Math.round(activeStrength * 100)}%`;
         progressEl.value = 100;
-        statusText.textContent = `Enhanced (${activeProfile.replace("_", " ")}) and ready for A/B comparison`;
+        statusText.textContent = `Enhanced (${activeEngine} · ${activeProfile.replace("_", " ")}) — ready for A/B comparison`;
         playerCard.hidden = false;
         setMode("enhanced");
         renderPlayerUI();
@@ -825,6 +886,40 @@
 
     fileInput.addEventListener("change", () => handleFile(fileInput.files?.[0]));
 
+    function updateReprocessVisibility() {
+      const key = `${state.engine}:${state.profile}:${state.strength}`;
+      reprocessRow.hidden = !(state.lastFile && state.lastProcessedKey !== key);
+    }
+
+    strengthSlider.addEventListener("input", () => {
+      const pct = Number(strengthSlider.value);
+      state.strength = pct / 100;
+      strengthValue.textContent = `${pct}%`;
+      strengthSlider.style.setProperty("--progress", `${((pct - 20) / 80) * 100}%`);
+      updateReprocessVisibility();
+    });
+
+    engineGrid.addEventListener("click", (e) => {
+      const btn = e.target.closest(".profile-btn");
+      if (!btn || btn.disabled) return;
+      state.engine = btn.dataset.engine;
+      for (const b of engineGrid.querySelectorAll(".profile-btn")) {
+        b.setAttribute("aria-checked", String(b === btn));
+      }
+      updateReprocessVisibility();
+    });
+
+    fetch("/health")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.studio_enabled) {
+          const studioBtn = document.getElementById("studio-btn");
+          studioBtn.disabled = false;
+          document.getElementById("studio-desc").textContent = "Serverless GPU dereverb + studio rebuild (~3s)";
+        }
+      })
+      .catch(() => {});
+
     profileGrid.addEventListener("click", (e) => {
       const btn = e.target.closest(".profile-btn");
       if (!btn) return;
@@ -832,7 +927,7 @@
       for (const b of profileGrid.querySelectorAll(".profile-btn")) {
         b.setAttribute("aria-checked", String(b === btn));
       }
-      reprocessRow.hidden = !(state.lastFile && state.lastProcessedProfile !== state.profile);
+      updateReprocessVisibility();
     });
 
     reprocessBtn.addEventListener("click", () => {

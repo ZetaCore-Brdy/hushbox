@@ -39,6 +39,7 @@ services:
       - minio_data:/data
 
   api:
+    image: audio-cleanser:latest
     build: .
     command: uvicorn apps.api.main:app --host 0.0.0.0 --port 8000 --reload
     env_file:
@@ -57,7 +58,7 @@ services:
         condition: service_started
 
   worker:
-    build: .
+    image: audio-cleanser:latest
     command: arq apps.worker.tasks.WorkerSettings
     env_file:
       - .env.example

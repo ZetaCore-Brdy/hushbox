@@ -1,5 +1,5 @@
 from audio_core.chunking import Chunk, split_audio, stitch_chunks
-from audio_core.enhancers import deepfilternet_enhancer
+from audio_core.enhancers import deepfilternet_enhancer, remote_gpu_enhancer
 from audio_core.mastering import (
     limit_true_peak,
     master_audio,
@@ -14,6 +14,7 @@ __all__ = [
     "split_audio",
     "stitch_chunks",
     "deepfilternet_enhancer",
+    "remote_gpu_enhancer",
     "PROFILES",
     "VoiceProfile",
     "get_profile",
