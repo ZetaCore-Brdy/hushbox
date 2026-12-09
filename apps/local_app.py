@@ -6,6 +6,7 @@ Run with:
 from __future__ import annotations
 
 import json
+import math
 import os
 import queue
 import re
@@ -34,16 +35,14 @@ MAX_UPLOAD_BYTES = int(os.environ.get("MAX_UPLOAD_BYTES", str(100 * 1024 * 1024)
 MAX_DURATION_SECONDS = float(os.environ.get("MAX_DURATION_SECONDS", "3600"))
 MAX_KEPT_JOBS = 3
 
-# Natural Broadcast mastering chain (48 kHz voice: rumble cut, chest warmth, mud cut, presence, de-ess, air, smooth compression, soft warmth)
-MASTER_FILTERS = (
-    "highpass=f=80:poles=2,"
-    "equalizer=f=125:t=q:w=1.2:g=1.2,"
-    "equalizer=f=280:t=q:w=1.1:g=-2.2,"
-    "equalizer=f=3200:t=q:w=1.2:g=1.6,"
-    "equalizer=f=6800:t=q:w=2.0:g=-1.5,"
-    "highshelf=f=11000:g=1.0,"
-    "acompressor=threshold=-20dB:ratio=2.4:attack=10:release=110:makeup=1,"
-    "asoftclip=type=tanh:threshold=0.92"
+# Clean studio dialogue EQ + soft-knee dynamics (no non-linear saturation or treble fizz boost)
+DIALOGUE_CHAIN = (
+    "equalizer=f=135:t=q:w=1.1:g=0.8,"
+    "equalizer=f=260:t=q:w=1.2:g=-2.0,"
+    "equalizer=f=3000:t=q:w=1.0:g=1.0,"
+    "deesser=i=0.22:m=0.35:f=0.5:s=o,"
+    "lowpass=f=14500:poles=2,"
+    "acompressor=threshold=-23dB:ratio=2.4:attack=10:release=140:knee=5:makeup=1"
 )
 
 _DURATION_RE = re.compile(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)")
@@ -99,6 +98,17 @@ def _publish(job_id: str, status: str, progress: int, error: str | None = None) 
         q.put(event)
 
 
+def _parse_loudnorm_stats(stderr: str) -> tuple[float, float]:
+    m = _JSON_BLOCK_RE.search(stderr or "")
+    if not m:
+        return float("-inf"), float("-inf")
+    stats = json.loads(m.group(0))
+    try:
+        return float(stats["input_i"]), float(stats["input_tp"])
+    except (KeyError, TypeError, ValueError):
+        return float("-inf"), float("-inf")
+
+
 def _cleanse_audio(job_id: str, src: Path, dst: Path, strength: float) -> None:
     try:
         _publish(job_id, "PROCESSING", 10)
@@ -108,70 +118,81 @@ def _cleanse_audio(job_id: str, src: Path, dst: Path, strength: float) -> None:
 
         with tempfile.TemporaryDirectory(prefix="cleanser_") as tmp:
             tmp_dir = Path(tmp)
+            clean_in = tmp_dir / "clean_in.wav"
             pre_wav = tmp_dir / "pre.wav"
             df_dir = tmp_dir / "df"
             df_dir.mkdir()
             master_wav = tmp_dir / "master.wav"
 
-            # 1. Canonicalize to 48 kHz mono 16-bit WAV + 50 ms tail pad for DeepFilterNet -D lookahead
+            # 1. Decode to 32-bit float 48 kHz mono + 24 dB/oct 85 Hz rumble filter + measure input LUFS/TP
+            p_in = _run_cmd([
+                "ffmpeg", "-y", "-hide_banner",
+                "-i", str(src),
+                "-filter_complex",
+                "[0:a]aformat=sample_rates=48000:channel_layouts=mono,"
+                "highpass=f=85:poles=2,highpass=f=85:poles=2,"
+                "asplit=2[out][m];[m]loudnorm=I=-22:TP=-2.0:LRA=11:print_format=json[null]",
+                "-map", "[out]", "-c:a", "pcm_f32le", str(clean_in),
+                "-map", "[null]", "-f", "null", "-",
+            ])
+            in_i, in_tp = _parse_loudnorm_stats(p_in.stderr)
+            if math.isfinite(in_i) and math.isfinite(in_tp):
+                # Pre-level into DeepFilterNet's -22 LUFS training sweet spot while capping peak <= -2 dBTP
+                pre_gain = max(-18.0, min(24.0, -22.0 - in_i, -2.0 - in_tp))
+            else:
+                pre_gain = 0.0
+
             _run_cmd([
                 "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-                "-i", str(src),
-                "-af", "highpass=f=80:poles=2,apad=pad_dur=0.05",
-                "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le",
+                "-i", str(clean_in),
+                "-af", f"volume={pre_gain:.2f}dB,apad=pad_dur=0.05",
+                "-ar", "48000", "-ac", "1", "-c:a", "pcm_f32le",
                 str(pre_wav),
             ])
             _publish(job_id, "PROCESSING", 25)
 
-            # 2. DeepFilterNet 3 neural speech denoising
-            atten_db = 100.0 if strength >= 0.95 else round(8.0 + strength * 42.0, 1)
+            # 2. DeepFilterNet 3 in 32-bit float WITHOUT --pf (avoids watery post-filter / gated consonant tails)
+            atten_db = round(10.0 + strength * 25.0, 1)
             _run_cmd([
-                "deep-filter", "-D", "--pf", "--pf-beta", "0.025",
-                "-a", f"{atten_db:.1f}", "--min-db-thresh=-20",
+                "deep-filter", "-D",
+                "-a", f"{atten_db:.1f}",
                 "--output-dir", str(df_dir), str(pre_wav),
             ], timeout=600)
             denoised_wav = df_dir / pre_wav.name
             _publish(job_id, "PROCESSING", 60)
 
-            # 3. Trim 50 ms pad + apply Natural Broadcast mastering chain
-            _run_cmd([
-                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-                "-i", str(denoised_wav),
-                "-af", f"atrim=0:{duration:.4f},{MASTER_FILTERS}",
-                "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le",
-                str(master_wav),
-            ])
-            _publish(job_id, "PROCESSING", 75)
-
-            # 4. 2-pass EBU R128 loudness normalization (-16 LUFS, -1.5 dBTP)
-            p1 = subprocess.run(
-                [
-                    "ffmpeg", "-hide_banner", "-i", str(master_wav),
-                    "-af", "loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json",
-                    "-f", "null", "-",
-                ],
-                capture_output=True, text=True, timeout=180,
+            # 3. Smoothed FFT residual polish + level-staged dialogue EQ & soft-knee compression in 32-bit float
+            stage_gain = max(-12.0, min(18.0, -20.0 - (in_i + pre_gain))) if math.isfinite(in_i) else 0.0
+            aff_nr = round(2.0 + strength * 4.0, 1)
+            master_graph = (
+                f"[0:a]atrim=0:{duration:.4f},highpass=f=85:poles=2,"
+                f"afftdn=nr={aff_nr}:nf=-55:gs=8,"
+                f"volume={stage_gain:.2f}dB,"
+                f"{DIALOGUE_CHAIN},"
+                f"asplit=2[out][m];[m]loudnorm=I=-18:TP=-1.5:LRA=11:print_format=json[null]"
             )
-            m = _JSON_BLOCK_RE.search(p1.stderr or "")
-            if m:
-                stats = json.loads(m.group(0))
-                ln_filter = (
-                    f"loudnorm=I=-16:TP=-1.5:LRA=11:linear=true"
-                    f":measured_I={stats['input_i']}:measured_TP={stats['input_tp']}"
-                    f":measured_LRA={stats['input_lra']}:measured_thresh={stats['input_thresh']}"
-                    f":offset={stats['target_offset']}"
-                )
-            else:
-                ln_filter = "loudnorm=I=-16:TP=-1.5:LRA=11"
+            p_m = _run_cmd([
+                "ffmpeg", "-y", "-hide_banner",
+                "-i", str(denoised_wav),
+                "-filter_complex", master_graph,
+                "-map", "[out]", "-c:a", "pcm_f32le", str(master_wav),
+                "-map", "[null]", "-f", "null", "-",
+            ])
+            _publish(job_id, "PROCESSING", 80)
+
+            # 4. Pure static linear loudness gain (-18 LUFS mono == -15 LUFS dual-mono stereo) + transparent lookahead peak ceiling
+            # Never uses FFmpeg loudnorm's Dynamic AGC fallback, eliminating pause pumping and transient squash.
+            m_i, _ = _parse_loudnorm_stats(p_m.stderr)
+            final_gain = max(-12.0, min(15.0, -18.0 - m_i)) if math.isfinite(m_i) and m_i > -70.0 else 0.0
 
             _run_cmd([
                 "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
                 "-i", str(master_wav),
-                "-af", ln_filter,
+                "-af", f"volume={final_gain:.2f}dB,alimiter=limit=0.841:attack=5:release=60:level=false:asc=true",
                 "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le",
                 str(dst),
             ])
-            _publish(job_id, "PROCESSING", 90)
+            _publish(job_id, "PROCESSING", 92)
 
         # 5. Convert non-WAV inputs to 16-bit WAV so Raw A/B works in every browser (e.g. .m4a/AAC)
         if src.suffix.lower() != ".wav":
