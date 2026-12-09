@@ -154,7 +154,7 @@
 
     /* Single unified architectural frame — zero nested cards */
     .workbench {
-      width: min(100%, 1020px);
+      width: min(100%, 780px);
       background: var(--surface);
       border: 2px solid var(--rule);
       box-shadow: 6px 6px 0 var(--shadow);
@@ -225,178 +225,42 @@
       flex: none;
     }
 
-    /* Two-column Operate split */
-    .workspace {
+    /* Single-column seamless workbench */
+    .strength-bar {
       display: grid;
-      grid-template-columns: 330px 1fr;
-    }
-
-    @media (max-width: 840px) {
-      .workspace {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    /* Left rail: signal chain controls */
-    .rail {
-      border-right: 2px solid var(--rule);
-      display: flex;
-      flex-direction: column;
-    }
-
-    @media (max-width: 840px) {
-      .rail {
-        border-right: 0;
-        border-bottom: 2px solid var(--rule);
-      }
-    }
-
-    .rail-section {
-      padding: 1.15rem 1.25rem;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 0.75rem 1.1rem;
+      padding: 0.9rem 1.35rem;
       border-bottom: 2px solid var(--rule);
+      background: var(--surface);
     }
 
-    .rail-section:last-child {
-      border-bottom: 0;
-    }
-
-    .rail-heading {
-      margin: 0 0 0.75rem;
+    .strength-bar label {
       font-family: var(--font-display);
-      font-size: 0.92rem;
+      font-size: 0.88rem;
       font-weight: 700;
       letter-spacing: -0.01em;
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 0.5rem;
+      white-space: nowrap;
     }
 
-    .rail-heading output,
-    .rail-heading .mono-meta {
+    .strength-bar output {
       font-family: var(--font-mono);
-      font-size: 0.82rem;
+      font-size: 0.84rem;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
-      color: var(--ink);
+      min-width: 3.2ch;
+      text-align: right;
     }
 
-    /* Flat architectural profile list — no floating cards */
-    .profile-list {
-      display: grid;
-      border: 2px solid var(--rule);
-      background: var(--surface);
-    }
-
-    .profile-btn {
-      position: relative;
-      text-align: left;
-      border: 0;
-      border-bottom: 2px solid var(--rule);
-      padding: 0.72rem 0.85rem;
-      background: var(--surface);
-      color: var(--ink);
-      font: inherit;
-      cursor: pointer;
-      display: grid;
-      grid-template-columns: 1fr auto;
-      align-items: baseline;
-      gap: 0.15rem 0.5rem;
-      transition: background-color 0.12s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-
-    .profile-btn:last-child {
-      border-bottom: 0;
-    }
-
-    .profile-btn:hover:not(:disabled) {
-      background: var(--recess);
-    }
-
-    .profile-btn strong {
-      font-family: var(--font-display);
-      font-size: 0.94rem;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-    }
-
-    .profile-btn .lufs-tag {
-      font-family: var(--font-mono);
-      font-size: 0.72rem;
-      font-weight: 700;
-      color: var(--muted);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .profile-btn .desc {
-      grid-column: 1 / -1;
-      font-size: 0.8rem;
-      color: var(--muted);
-    }
-
-    .profile-btn[aria-checked="true"] {
-      background: var(--ink);
-      color: var(--surface);
-    }
-
-    .profile-btn[aria-checked="true"] .desc,
-    .profile-btn[aria-checked="true"] .lufs-tag {
-      color: var(--recess);
-    }
-
-    .profile-btn:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-
-    /* Engine switch inside rail */
-    .engine-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      border: 2px solid var(--rule);
-    }
-
-    .engine-btn {
-      border: 0;
-      border-right: 2px solid var(--rule);
-      padding: 0.65rem 0.7rem;
-      background: var(--surface);
-      color: var(--ink);
-      font: inherit;
-      text-align: left;
-      cursor: pointer;
-      display: grid;
-      gap: 0.15rem;
-    }
-
-    .engine-btn:last-child {
-      border-right: 0;
-    }
-
-    .engine-btn strong {
-      font-family: var(--font-display);
-      font-size: 0.86rem;
-      font-weight: 700;
-    }
-
-    .engine-btn span {
-      font-size: 0.74rem;
-      color: var(--muted);
-    }
-
-    .engine-btn[aria-checked="true"] {
-      background: var(--ink);
-      color: var(--surface);
-    }
-
-    .engine-btn[aria-checked="true"] span {
-      color: var(--recess);
-    }
-
-    .engine-btn:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-      background: var(--recess);
+    @media (max-width: 560px) {
+      .strength-bar {
+        grid-template-columns: 1fr auto;
+      }
+      .strength-bar input[type="range"] {
+        grid-column: 1 / -1;
+        order: 3;
+      }
     }
 
     /* Strength slider */
@@ -825,7 +689,7 @@
     <header class="topbar">
       <div class="brand">
         <h1>Audio Cleanser</h1>
-        <span class="brand-spec">48 kHz OLA · 2-Pass EBU R128</span>
+        <span class="brand-spec">48 kHz · -16 LUFS</span>
       </div>
       <div class="topbar-right">
         <span class="status-chip" id="runtime-chip">
@@ -842,83 +706,31 @@
       </div>
     </header>
 
-    <div class="workspace">
-      <aside class="rail" aria-label="Processing controls">
-        <section class="rail-section">
-          <h2 class="rail-heading">Voice Profile</h2>
-          <div class="profile-list" id="profile-grid" role="radiogroup" aria-label="Voice profile">
-            <button type="button" class="profile-btn" role="radio" data-profile="podcast" aria-checked="true">
-              <strong>Podcast</strong>
-              <span class="lufs-tag">-16 LUFS</span>
-              <span class="desc">Balanced broadcast clarity, room-mud cut</span>
-            </button>
-            <button type="button" class="profile-btn" role="radio" data-profile="storyteller" aria-checked="false">
-              <strong>Storyteller</strong>
-              <span class="lufs-tag">-16 LUFS</span>
-              <span class="desc">Warm close-mic tone, softened highs</span>
-            </button>
-            <button type="button" class="profile-btn" role="radio" data-profile="trailer" aria-checked="false">
-              <strong>Trailer Narrator</strong>
-              <span class="lufs-tag">-15 LUFS</span>
-              <span class="desc">Deep chest weight, denser punch</span>
-            </button>
-            <button type="button" class="profile-btn" role="radio" data-profile="product_demo" aria-checked="false">
-              <strong>Product Demo</strong>
-              <span class="lufs-tag">-15 LUFS</span>
-              <span class="desc">Crisp presence for laptop &amp; phone speakers</span>
-            </button>
-          </div>
-        </section>
+    <main class="stage">
+      <section class="stage-block">
+        <label class="dropzone" id="dropzone">
+          <input id="file-input" type="file" accept=".wav,.mp3,.m4a,.flac,.ogg,audio/*">
+          <span class="drop-icon" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M12 16V4M7 9l5-5 5 5M4 20h16"></path>
+            </svg>
+          </span>
+          <strong class="drop-primary" id="drop-primary">Drop an audio recording or click to browse</strong>
+          <span class="drop-formats">WAV, MP3, M4A, FLAC, OGG · up to 100 MB · 100% local</span>
+          <span class="drop-replace-tag">Replace file</span>
+        </label>
+      </section>
 
-        <section class="rail-section">
-          <div class="rail-heading">
-            <label for="strength-slider">Noise Suppression</label>
-            <output id="strength-value" for="strength-slider">100%</output>
-          </div>
-          <div class="slider-wrap">
-            <input type="range" id="strength-slider" min="20" max="100" step="5" value="100">
-            <div class="slider-ticks" aria-hidden="true">
-              <span>20% subtle</span>
-              <span>60%</span>
-              <span>100% max</span>
-            </div>
-          </div>
-        </section>
+      <section class="strength-bar" aria-label="Noise suppression strength">
+        <label for="strength-slider">Noise Suppression</label>
+        <input type="range" id="strength-slider" min="20" max="100" step="5" value="100">
+        <output id="strength-value" for="strength-slider">100%</output>
+      </section>
 
-        <section class="rail-section">
-          <h2 class="rail-heading">Engine</h2>
-          <div class="engine-grid" id="engine-grid" role="radiogroup" aria-label="Enhancement engine">
-            <button type="button" class="engine-btn" role="radio" data-engine="fast" aria-checked="true">
-              <strong>Local CPU</strong>
-              <span>DeepFilterNet 3</span>
-            </button>
-            <button type="button" class="engine-btn" id="studio-btn" role="radio" data-engine="studio" aria-checked="false" disabled>
-              <strong>Remote GPU</strong>
-              <span id="studio-desc">Unconfigured</span>
-            </button>
-          </div>
-        </section>
-      </aside>
-
-      <main class="stage">
-        <div class="reprocess-bar" id="reprocess-row" hidden>
-          <p>Settings changed — re-run enhancement on this clip?</p>
-          <button type="button" class="btn primary compact-btn" id="reprocess-btn">Re-enhance now</button>
-        </div>
-
-        <section class="stage-block">
-          <label class="dropzone" id="dropzone">
-            <input id="file-input" type="file" accept=".wav,.mp3,.m4a,.flac,.ogg,audio/*">
-            <span class="drop-icon" aria-hidden="true">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                <path d="M12 16V4M7 9l5-5 5 5M4 20h16"></path>
-              </svg>
-            </span>
-            <strong class="drop-primary" id="drop-primary">Drop an audio recording or click to browse</strong>
-            <span class="drop-formats">WAV, MP3, M4A, FLAC, OGG · up to 100 MB · stays on this machine</span>
-            <span class="drop-replace-tag">Replace file</span>
-          </label>
-        </section>
+      <div class="reprocess-bar" id="reprocess-row" hidden>
+        <p>Strength changed — re-cleanse this clip?</p>
+        <button type="button" class="btn primary compact-btn" id="reprocess-btn">Re-cleanse now</button>
+      </div>
 
         <section class="stage-block" id="status-card" hidden>
           <div class="status-row">
@@ -967,16 +779,13 @@
             <span><kbd>A</kbd> Flip Raw / Enhanced</span>
           </p>
         </section>
-      </main>
-    </div>
+    </main>
   </div>
 
   <script>
     const dropzone = document.getElementById("dropzone");
     const dropPrimary = document.getElementById("drop-primary");
     const fileInput = document.getElementById("file-input");
-    const engineGrid = document.getElementById("engine-grid");
-    const profileGrid = document.getElementById("profile-grid");
     const strengthSlider = document.getElementById("strength-slider");
     const strengthValue = document.getElementById("strength-value");
     const reprocessRow = document.getElementById("reprocess-row");
@@ -1019,8 +828,6 @@
       duration: 0,
       rafId: null,
       eventSource: null,
-      profile: "podcast",
-      engine: "fast",
       strength: 1.0,
       lastFile: null,
       lastProcessedKey: null,
@@ -1263,8 +1070,6 @@
     async function handleFile(file) {
       if (!file) return;
       state.lastFile = file;
-      const activeProfile = state.profile;
-      const activeEngine = state.engine;
       const activeStrength = state.strength;
       reprocessRow.hidden = true;
       stopPlayback(true);
@@ -1278,7 +1083,7 @@
       statusCard.hidden = false;
       dropzone.classList.add("compact");
       dropPrimary.textContent = `${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)`;
-      fileMeta.textContent = `${activeProfile.replace("_", " ")} · ${Math.round(activeStrength * 100)}%`;
+      fileMeta.textContent = `Strength ${Math.round(activeStrength * 100)}%`;
       statusText.textContent = "Creating job…";
       progressEl.removeAttribute("value");
 
@@ -1288,8 +1093,6 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             filename: file.name,
-            profile: activeProfile,
-            mode: activeEngine,
             strength: activeStrength,
           }),
         });
@@ -1309,9 +1112,7 @@
           throw new Error(`Upload failed (HTTP ${putResp.status})`);
         }
 
-        statusText.textContent = activeEngine === "studio"
-          ? "Running Studio GPU enhancement…"
-          : "Enhancing with DeepFilterNet 3…";
+        statusText.textContent = "Enhancing with DeepFilterNet 3…";
         const startResp = await fetch(`/jobs/${job.job_id}/start`, { method: "POST" });
         if (!startResp.ok) {
           const err = await startResp.json().catch(() => ({}));
@@ -1381,10 +1182,10 @@
 
         const baseName = file.name.replace(/\.[^.]+$/, "");
         downloadLink.href = finalJob.download_url;
-        downloadLink.download = `${baseName}_${activeProfile}.wav`;
+        downloadLink.download = `${baseName}_clean.wav`;
 
-        state.lastProcessedKey = `${activeEngine}:${activeProfile}:${activeStrength}`;
-        loadedBadge.textContent = `${activeProfile.replace("_", " ").toUpperCase()} · ${Math.round(activeStrength * 100)}%`;
+        state.lastProcessedKey = String(activeStrength);
+        loadedBadge.textContent = `CLEANSED · ${Math.round(activeStrength * 100)}%`;
         progressEl.value = 100;
         statusCard.hidden = true;
         playerCard.hidden = false;
@@ -1397,31 +1198,11 @@
     }
 
     function updateReprocessVisibility() {
-      const key = `${state.engine}:${state.profile}:${state.strength}`;
+      const key = String(state.strength);
       reprocessRow.hidden = !(state.lastFile && state.lastProcessedKey !== key);
     }
 
     fileInput.addEventListener("change", () => handleFile(fileInput.files?.[0]));
-
-    engineGrid.addEventListener("click", (e) => {
-      const btn = e.target.closest(".engine-btn");
-      if (!btn || btn.disabled) return;
-      state.engine = btn.dataset.engine;
-      for (const b of engineGrid.querySelectorAll(".engine-btn")) {
-        b.setAttribute("aria-checked", String(b === btn));
-      }
-      updateReprocessVisibility();
-    });
-
-    profileGrid.addEventListener("click", (e) => {
-      const btn = e.target.closest(".profile-btn");
-      if (!btn) return;
-      state.profile = btn.dataset.profile;
-      for (const b of profileGrid.querySelectorAll(".profile-btn")) {
-        b.setAttribute("aria-checked", String(b === btn));
-      }
-      updateReprocessVisibility();
-    });
 
     strengthSlider.addEventListener("input", () => {
       const pct = Number(strengthSlider.value);
@@ -1485,11 +1266,6 @@
       .then((data) => {
         if (data.mode === "local") {
           document.getElementById("runtime-label").textContent = "LOCAL · DFNET 3";
-        }
-        if (data.studio_enabled) {
-          const studioBtn = document.getElementById("studio-btn");
-          studioBtn.disabled = false;
-          document.getElementById("studio-desc").textContent = "Serverless GPU";
         }
       })
       .catch(() => {});

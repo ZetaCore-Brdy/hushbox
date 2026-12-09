@@ -1,21 +1,11 @@
-# One-time Zero-Docker Windows setup: creates .venv, installs lightweight local deps,
-# downloads DeepFilterNet 3 Windows binary, and downloads portable ffmpeg.exe into .local/bin.
+# One-time Zero-Dependency Windows setup:
+# downloads DeepFilterNet 3 Windows binary (~25 MB) and portable ffmpeg.exe if not already on PATH.
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
 $Root = Split-Path -Parent $PSScriptRoot
-$VenvPy = Join-Path $Root ".venv\Scripts\python.exe"
 $BinDir = Join-Path $Root ".local\bin"
 New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
-
-if (-not (Test-Path $VenvPy)) {
-    Write-Host "Creating Python virtual environment (.venv)..."
-    python -m venv (Join-Path $Root ".venv")
-}
-
-Write-Host "Installing lightweight local Python dependencies..."
-& $VenvPy -m pip install --quiet --upgrade pip
-& $VenvPy -m pip install --quiet fastapi "uvicorn[standard]" numpy soundfile pydantic-settings
 
 $DfExe = Join-Path $BinDir "deep-filter.exe"
 if (-not (Test-Path $DfExe)) {
@@ -39,4 +29,4 @@ if (-not (Test-Path $FfmpegExe)) {
     }
 }
 
-Write-Host "Setup complete! Start with: .\.venv\Scripts\python.exe -m apps.local_app"
+Write-Host "Setup complete! Start with: .\start"

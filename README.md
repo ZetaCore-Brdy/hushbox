@@ -1,39 +1,20 @@
 # Audio Cleanser
 
-Solo/MVP speech enhancement pipeline built around **`audio_core`** (DeepFilterNet 3, 48 kHz sample-exact OLA chunking, 4 voice profiles, EBU R128 loudness normalization, and lookahead `-1.5 dBTP` limiting) with a zero-build A/B Web Audio player.
+Zero-dependency local speech cleanser powered by **DeepFilterNet 3** and **FFmpeg** (2-pass EBU R128 `-16 LUFS` broadcast mastering). Runs 100% offline using Python's standard library — no Docker, no `.venv`, no `pip install`.
 
-## Option 1: Zero-Docker Local Mode (Windows — ~350 MB total)
-
-No Docker, PostgreSQL, Redis, or MinIO required—uses SQLite, local disk, and portable Windows binaries in `.local/bin/`:
+## Quick Start (Windows)
 
 ```powershell
-# One-time setup (.venv + deep-filter.exe + portable ffmpeg/ffprobe)
-powershell -ExecutionPolicy Bypass -File scripts/setup_local.ps1
-
-# Start the app
-.\.venv\Scripts\python.exe -m apps.local_app
+.\start
 ```
 
-Open **http://localhost:8000** in your browser.
+Then open **http://127.0.0.1:8000** and drop any `.wav`, `.mp3`, `.m4a`, `.flac`, or `.ogg` file.
 
-## Option 2: Docker Compose (Cloud-shaped stack)
+On first run, `start.bat` automatically runs `scripts/setup_local.ps1` to download `deep-filter.exe` (~25.7 MB) and `ffmpeg.exe` (only if `ffmpeg` is not already on PATH) into `.local/bin/`.
 
-Runs PostgreSQL, Redis, MinIO (S3/R2-compatible), FastAPI, and an ARQ worker:
+## Signal Chain
 
-```powershell
-docker compose up --build -d
-```
-
-- Web UI: `http://localhost:8000`
-- API docs: `http://localhost:8000/docs`
-- MinIO console: `http://localhost:9001` (`minioadmin` / `minioadmin`)
-
-## Tests
-
-```powershell
-# Unit tests (all 7 tests including pyloudnorm)
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-
-# Live end-to-end smoke test (works against either Local Mode or Docker)
-python scripts/smoke_test.py
-```
+1. **Pre-clean:** 80 Hz high-pass filter, 48 kHz mono canonicalization
+2. **Denoise:** DeepFilterNet 3 (`-D --pf --pf-beta 0.025`, attenuation controlled by the Strength slider)
+3. **Broadcast Mastering:** Subtle chest warmth, 280 Hz room-mud cut, 3.2 kHz presence, 6.8 kHz de-ess, 11 kHz air, smooth compression, soft-clip warmth
+4. **Loudness:** 2-pass EBU R128 `loudnorm` (`-16 LUFS`, `-1.5 dBTP`)

@@ -1,4 +1,4 @@
 @echo off
 cd /d "%~dp0"
-if not exist ".venv\Scripts\python.exe" powershell -ExecutionPolicy Bypass -File scripts\setup_local.ps1
-".venv\Scripts\python.exe" -m apps.local_app
+if not exist ".local\bin\deep-filter.exe" powershell -ExecutionPolicy Bypass -File scripts\setup_local.ps1
+python -m apps.local_app
