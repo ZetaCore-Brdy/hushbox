@@ -272,8 +272,29 @@
       font-size: 0.84rem;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
-      min-width: 3.2ch;
+      min-width: 4.2ch;
       text-align: right;
+      display: inline-block;
+      overflow: hidden;
+    }
+
+    /* Principle #4: Rolling numbers — directional vertical digit roll */
+    @keyframes roll-up {
+      from { transform: translateY(38%); opacity: 0.25; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    @keyframes roll-down {
+      from { transform: translateY(-38%); opacity: 0.25; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .roll-up {
+      animation: roll-up 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .roll-down {
+      animation: roll-down 0.14s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     @media (max-width: 560px) {
@@ -357,7 +378,7 @@
       border: 2px dashed var(--rule);
       background: var(--recess);
       cursor: pointer;
-      transition: background-color 0.14s ease, border-style 0.14s ease;
+      transition: background-color 0.16s ease-out, border-style 0.16s ease-out, transform 0.18s cubic-bezier(0.34, 1.4, 0.64, 1);
     }
 
     .dropzone:hover,
@@ -365,6 +386,23 @@
     .dropzone:has(input:focus-visible) {
       background: var(--warn-bg);
       border-style: solid;
+    }
+
+    /* Principle #10: Anticipation — physical wind-up when dragging a file over */
+    .dropzone.dragover:not(.compact) {
+      transform: scale(0.992);
+    }
+
+    .dropzone:hover:not(.compact) .drop-icon,
+    .dropzone:has(input:focus-visible):not(.compact) .drop-icon {
+      transform: translateY(-2px);
+    }
+
+    .dropzone.dragover:not(.compact) .drop-icon {
+      transform: translateY(-6px) scale(1.08);
+      box-shadow: 4px 5px 0 var(--shadow);
+      background: var(--accent);
+      color: var(--accent-fg);
     }
 
     .dropzone.compact {
@@ -395,14 +433,15 @@
     }
 
     .drop-icon {
-      width: 36px;
-      height: 36px;
+      width: 38px;
+      height: 38px;
       border: 2px solid var(--rule);
       background: var(--surface);
       box-shadow: 3px 3px 0 var(--shadow);
       display: grid;
       place-items: center;
       margin-bottom: 0.25rem;
+      transition: transform 0.2s cubic-bezier(0.34, 1.45, 0.64, 1), box-shadow 0.2s ease-out, background-color 0.16s ease-out, color 0.16s ease-out;
     }
 
     .drop-primary {
@@ -432,16 +471,38 @@
       display: inline-block;
     }
 
-    /* Inline dirty-settings banner */
+    /* Principles #5 & #12: Origin-aware, interruptible drawer growing out of .strength-bar */
+    .reprocess-drawer {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition: grid-template-rows 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease-out;
+    }
+
+    .reprocess-drawer.is-open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+
+    .reprocess-drawer-inner {
+      overflow: hidden;
+    }
+
     .reprocess-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
-      padding: 0.85rem 1.15rem;
+      padding: 0.85rem 1.35rem;
       background: var(--warn-bg);
       border-bottom: 2px solid var(--rule);
+      transform: translateY(-6px);
+      transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .reprocess-drawer.is-open .reprocess-bar {
+      transform: translateY(0);
     }
 
     .reprocess-bar p {
@@ -677,12 +738,38 @@
       gap: 0.75rem;
     }
 
+    /* Principles #8 & #12: Interruptible sliding spring rocker with subtle squash/stretch */
     .rocker {
+      position: relative;
       display: inline-grid;
       grid-template-columns: 1fr 1fr;
       border: 2px solid var(--rule);
       box-shadow: 3px 3px 0 var(--shadow);
       background: var(--recess);
+      isolation: isolate;
+    }
+
+    .rocker::before {
+      content: "";
+      position: absolute;
+      inset: 0 50% 0 0;
+      background: var(--ink);
+      z-index: -1;
+      transform: translateX(0%) scaleX(1);
+      transition: transform 0.2s cubic-bezier(0.34, 1.35, 0.64, 1), background-color 0.16s ease-out;
+    }
+
+    .rocker[data-active="enhanced"]::before {
+      transform: translateX(100%) scaleX(1);
+      background: var(--enh);
+    }
+
+    .rocker:active::before {
+      transform: translateX(0%) scaleX(0.96) scaleY(1.02);
+    }
+
+    .rocker[data-active="enhanced"]:active::before {
+      transform: translateX(100%) scaleX(0.96) scaleY(1.02);
     }
 
     .rocker button {
@@ -695,7 +782,16 @@
       background: transparent;
       color: var(--muted);
       cursor: pointer;
-      transition: background-color 0.12s ease-out, color 0.12s ease-out;
+      transition: color 0.14s ease-out, transform 0.12s ease-out;
+    }
+
+    .rocker button:active:not(:disabled) {
+      transform: scale(0.96, 1.03);
+    }
+
+    .rocker button:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
     }
 
     .rocker button:first-child {
@@ -703,12 +799,10 @@
     }
 
     .rocker button[data-mode="raw"][aria-pressed="true"] {
-      background: var(--ink);
       color: var(--surface);
     }
 
     .rocker button[data-mode="enhanced"][aria-pressed="true"] {
-      background: var(--enh);
       color: var(--enh-fg);
     }
 
@@ -789,6 +883,39 @@
       flex: none;
     }
 
+    /* Principle #2: Morph, don't swap — stacked icon crossfade with subtle blur & scale */
+    .icon-morph {
+      position: relative;
+      display: inline-grid;
+      place-items: center;
+      width: 16px;
+      height: 16px;
+      flex: none;
+    }
+
+    .icon-morph .icon {
+      grid-area: 1 / 1;
+      transition: opacity 0.16s ease-out, transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), filter 0.16s ease-out;
+    }
+
+    .icon-morph .icon-b {
+      opacity: 0;
+      transform: scale(0.68) rotate(-12deg);
+      filter: blur(2px);
+    }
+
+    .icon-morph.is-alt .icon-a {
+      opacity: 0;
+      transform: scale(0.68) rotate(12deg);
+      filter: blur(2px);
+    }
+
+    .icon-morph.is-alt .icon-b {
+      opacity: 1;
+      transform: scale(1) rotate(0deg);
+      filter: blur(0);
+    }
+
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -805,10 +932,15 @@
           <span id="runtime-label">DEEPFILTERNET 3</span>
         </span>
         <button type="button" class="btn compact-btn" id="theme-toggle" aria-label="Toggle light or dark theme">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-            <circle cx="12" cy="12" r="5"></circle>
-            <path d="M12 1v3M12 20v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M1 12h3M20 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"></path>
-          </svg>
+          <span class="icon-morph" id="theme-icon-morph" aria-hidden="true">
+            <svg class="icon icon-a" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path>
+            </svg>
+            <svg class="icon icon-b" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="12" r="5"></circle>
+              <path d="M12 1v3M12 20v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M1 12h3M20 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"></path>
+            </svg>
+          </span>
           <span id="theme-label">Theme</span>
         </button>
       </div>
@@ -835,9 +967,13 @@
         <output id="strength-value" for="strength-slider">100%</output>
       </section>
 
-      <div class="reprocess-bar" id="reprocess-row" hidden>
-        <p>Strength changed — re-cleanse this clip?</p>
-        <button type="button" class="btn primary compact-btn" id="reprocess-btn">Re-cleanse now</button>
+      <div class="reprocess-drawer" id="reprocess-row" inert>
+        <div class="reprocess-drawer-inner">
+          <div class="reprocess-bar">
+            <p>Strength changed — re-cleanse this clip?</p>
+            <button type="button" class="btn primary compact-btn" id="reprocess-btn">Re-cleanse now</button>
+          </div>
+        </div>
       </div>
 
         <section class="stage-block" id="status-card" hidden>
@@ -857,15 +993,20 @@
 
         <section class="stage-block player" id="player-card" hidden>
           <div class="ab-toolbar">
-            <div class="rocker" role="group" aria-label="Audio comparison mode">
+            <div class="rocker" id="ab-rocker" data-active="enhanced" role="group" aria-label="Audio comparison mode">
               <button type="button" id="btn-raw" data-mode="raw" aria-pressed="false">Raw</button>
               <button type="button" id="btn-enh" data-mode="enhanced" aria-pressed="true">Enhanced</button>
             </div>
             <a class="btn" id="download-link" download="enhanced.wav">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                <path d="M12 4v12M7 11l5 5 5-5M4 20h16"></path>
-              </svg>
-              Download WAV
+              <span class="icon-morph" id="download-icon-morph" aria-hidden="true">
+                <svg class="icon icon-a" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M12 4v12M7 11l5 5 5-5M4 20h16"></path>
+                </svg>
+                <svg class="icon icon-b" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M5 13l4 4L19 7"></path>
+                </svg>
+              </span>
+              <span id="download-label">Download WAV</span>
             </a>
           </div>
 
@@ -879,9 +1020,15 @@
 
           <div class="transport">
             <button type="button" class="btn primary" id="play-btn">
-              <svg class="icon" id="play-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <polygon points="6,4 20,12 6,20"></polygon>
-              </svg>
+              <span class="icon-morph" id="play-icon-morph" aria-hidden="true">
+                <svg class="icon icon-a" viewBox="0 0 24 24" fill="currentColor">
+                  <polygon points="6,4 20,12 6,20"></polygon>
+                </svg>
+                <svg class="icon icon-b" viewBox="0 0 24 24" fill="currentColor">
+                  <rect x="5" y="4" width="5" height="16"></rect>
+                  <rect x="14" y="4" width="5" height="16"></rect>
+                </svg>
+              </span>
               <span id="play-label">Play</span>
             </button>
             <input type="range" id="scrubber" min="0" max="1000" value="0" aria-label="Playback position">
@@ -912,19 +1059,23 @@
     const pipelineStepEls = Array.from(document.querySelectorAll("#pipeline-steps .pipeline-step"));
     const errorText = document.getElementById("error-text");
     const playerCard = document.getElementById("player-card");
+    const abRocker = document.getElementById("ab-rocker");
     const btnRaw = document.getElementById("btn-raw");
     const btnEnh = document.getElementById("btn-enh");
     const deckModeLabel = document.getElementById("deck-mode-label");
     const loadedBadge = document.getElementById("loaded-badge");
     const downloadLink = document.getElementById("download-link");
+    const downloadIconMorph = document.getElementById("download-icon-morph");
+    const downloadLabel = document.getElementById("download-label");
     const playBtn = document.getElementById("play-btn");
-    const playIcon = document.getElementById("play-icon");
+    const playIconMorph = document.getElementById("play-icon-morph");
     const playLabel = document.getElementById("play-label");
     const scrubber = document.getElementById("scrubber");
     const timeDisplay = document.getElementById("time-display");
     const canvas = document.getElementById("waveform");
     const ctx2d = canvas.getContext("2d");
     const themeToggle = document.getElementById("theme-toggle");
+    const themeIconMorph = document.getElementById("theme-icon-morph");
     const themeLabel = document.getElementById("theme-label");
 
     const state = {
@@ -961,7 +1112,9 @@
     }
 
     function syncThemeLabel() {
-      themeLabel.textContent = getEffectiveTheme() === "dark" ? "Paper" : "Carbon";
+      const isDark = getEffectiveTheme() === "dark";
+      themeLabel.textContent = isDark ? "Paper" : "Carbon";
+      themeIconMorph.classList.toggle("is-alt", isDark);
     }
 
     const savedTheme = localStorage.getItem("ac-theme");
@@ -980,9 +1133,7 @@
 
     function setPlayButtonState(isPlaying) {
       playLabel.textContent = isPlaying ? "Pause" : "Play";
-      playIcon.innerHTML = isPlaying
-        ? '<rect x="5" y="4" width="5" height="16"></rect><rect x="14" y="4" width="5" height="16"></rect>'
-        : '<polygon points="6,4 20,12 6,20"></polygon>';
+      playIconMorph.classList.toggle("is-alt", isPlaying);
     }
 
     function triggerShake(el) {
@@ -1068,6 +1219,7 @@
     function setMode(mode) {
       if (mode === "raw" && !state.rawBuffer) return;
       state.mode = mode;
+      abRocker.dataset.active = mode;
       btnRaw.setAttribute("aria-pressed", String(mode === "raw"));
       btnEnh.setAttribute("aria-pressed", String(mode === "enhanced"));
       deckModeLabel.dataset.mode = mode;
@@ -1217,7 +1369,7 @@
       if (!file) return;
       state.lastFile = file;
       const activeStrength = state.strength;
-      reprocessRow.hidden = true;
+      setReprocessOpen(false);
       stopPlayback(true);
       if (state.eventSource) {
         state.eventSource.close();
@@ -1351,17 +1503,29 @@
       }
     }
 
+    function setReprocessOpen(open) {
+      reprocessRow.classList.toggle("is-open", open);
+      if (open) reprocessRow.removeAttribute("inert");
+      else reprocessRow.setAttribute("inert", "");
+    }
+
     function updateReprocessVisibility() {
       const key = String(state.strength);
-      reprocessRow.hidden = !(state.lastFile && state.lastProcessedKey !== key);
+      setReprocessOpen(Boolean(state.lastFile && state.lastProcessedKey !== key));
     }
 
     fileInput.addEventListener("change", () => handleFile(fileInput.files?.[0]));
 
+    let lastPct = 100;
     strengthSlider.addEventListener("input", () => {
       const pct = Number(strengthSlider.value);
+      const dirClass = pct >= lastPct ? "roll-up" : "roll-down";
+      lastPct = pct;
       state.strength = pct / 100;
       strengthValue.textContent = `${pct}%`;
+      strengthValue.classList.remove("roll-up", "roll-down");
+      void strengthValue.offsetWidth;
+      strengthValue.classList.add(dirClass);
       strengthSlider.style.setProperty("--progress", `${((pct - 20) / 80) * 100}%`);
       updateReprocessVisibility();
     });
