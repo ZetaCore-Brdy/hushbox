@@ -476,12 +476,91 @@
     }
 
     .error-text {
-      margin: 0.7rem 0 0;
-      padding: 0.6rem 0.8rem;
+      margin: 0.75rem 0 0;
+      padding: 0.65rem 0.85rem;
       border: 2px solid var(--err);
       color: var(--err);
       font-size: 0.86rem;
       font-weight: 600;
+    }
+
+    /* Principle #7: Exaggeration — physical rejection shake on error */
+    @keyframes reject-shake {
+      0%, 100% { transform: translateX(0); }
+      18% { transform: translateX(-7px); }
+      38% { transform: translateX(6px); }
+      58% { transform: translateX(-4px); }
+      78% { transform: translateX(3px); }
+    }
+
+    .is-shaking {
+      animation: reject-shake 0.34s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+    }
+
+    /* Principle #15: Labor illusion — visible 4-stage studio DSP checklist */
+    .pipeline-steps {
+      list-style: none;
+      margin: 0.85rem 0 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.45rem 0.75rem;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+    }
+
+    @media (max-width: 560px) {
+      .pipeline-steps {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .pipeline-step {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.38rem 0.55rem;
+      border: 1.5px solid var(--rule-soft);
+      background: var(--surface);
+      color: var(--muted);
+      transition: border-color 0.18s ease-out, color 0.18s ease-out, background-color 0.18s ease-out, transform 0.18s ease-out;
+    }
+
+    .pipeline-step .step-box {
+      width: 12px;
+      height: 12px;
+      border: 1.5px solid currentColor;
+      flex: none;
+      position: relative;
+      transition: background-color 0.18s ease-out, border-color 0.18s ease-out, transform 0.18s ease-out;
+    }
+
+    .pipeline-step[data-state="active"] {
+      border-color: var(--rule);
+      color: var(--ink);
+      background: var(--warn-bg);
+      font-weight: 700;
+    }
+
+    .pipeline-step[data-state="active"] .step-box {
+      background: var(--accent);
+      border-color: var(--rule);
+      animation: step-pulse 0.9s ease-in-out infinite alternate;
+    }
+
+    .pipeline-step[data-state="done"] {
+      border-color: var(--enh);
+      color: var(--ink);
+    }
+
+    .pipeline-step[data-state="done"] .step-box {
+      background: var(--enh);
+      border-color: var(--rule);
+    }
+
+    @keyframes step-pulse {
+      from { transform: scale(0.85); opacity: 0.75; }
+      to { transform: scale(1.08); opacity: 1; }
     }
 
     progress {
@@ -767,6 +846,12 @@
             <span class="file-meta" id="file-meta"></span>
           </div>
           <progress id="job-progress" max="100" aria-labelledby="status-text"></progress>
+          <ul class="pipeline-steps" id="pipeline-steps" aria-label="Audio processing stages">
+            <li class="pipeline-step" data-step="0" data-state="pending"><span class="step-box" aria-hidden="true"></span><span>01 · 85 Hz Rumble &amp; Pre-level</span></li>
+            <li class="pipeline-step" data-step="1" data-state="pending"><span class="step-box" aria-hidden="true"></span><span>02 · DeepFilterNet 3 Denoise</span></li>
+            <li class="pipeline-step" data-step="2" data-state="pending"><span class="step-box" aria-hidden="true"></span><span>03 · Dialogue EQ &amp; De-esser</span></li>
+            <li class="pipeline-step" data-step="3" data-state="pending"><span class="step-box" aria-hidden="true"></span><span>04 · Linear LUFS Master</span></li>
+          </ul>
           <p class="error-text" id="error-text" role="alert" hidden></p>
         </section>
 
@@ -824,6 +909,7 @@
     const statusText = document.getElementById("status-text");
     const fileMeta = document.getElementById("file-meta");
     const progressEl = document.getElementById("job-progress");
+    const pipelineStepEls = Array.from(document.querySelectorAll("#pipeline-steps .pipeline-step"));
     const errorText = document.getElementById("error-text");
     const playerCard = document.getElementById("player-card");
     const btnRaw = document.getElementById("btn-raw");
@@ -899,10 +985,40 @@
         : '<polygon points="6,4 20,12 6,20"></polygon>';
     }
 
+    function triggerShake(el) {
+      el.classList.remove("is-shaking");
+      void el.offsetWidth;
+      el.classList.add("is-shaking");
+    }
+
+    function updatePipelineSteps(pct) {
+      // Thresholds match local_app.py milestones: 10 -> 25 -> 60 -> 80 -> 92 -> 100
+      const thresholds = [25, 60, 80, 100];
+      let activeIdx = thresholds.findIndex((t) => pct < t);
+      if (activeIdx === -1) activeIdx = 4;
+      pipelineStepEls.forEach((el, idx) => {
+        if (idx < activeIdx) el.dataset.state = "done";
+        else if (idx === activeIdx && pct > 0) el.dataset.state = "active";
+        else el.dataset.state = "pending";
+      });
+    }
+
+    function stageLabelForProgress(pct) {
+      if (pct < 25) return `Filtering sub-85 Hz rumble & pre-leveling… ${pct}%`;
+      if (pct < 60) return `Running DeepFilterNet 3 neural denoise… ${pct}%`;
+      if (pct < 80) return `Shaping dialogue EQ & dynamic de-esser… ${pct}%`;
+      return `Applying linear LUFS loudness master… ${pct}%`;
+    }
+
     function setError(msg) {
       errorText.textContent = msg;
       errorText.hidden = false;
       progressEl.value = 0;
+      pipelineStepEls.forEach((el) => {
+        if (el.dataset.state === "active") el.dataset.state = "pending";
+      });
+      triggerShake(errorText);
+      triggerShake(dropzone);
     }
 
     function clearError() {
@@ -1117,6 +1233,7 @@
       fileMeta.textContent = `Strength ${Math.round(activeStrength * 100)}%`;
       statusText.textContent = "Creating job…";
       progressEl.removeAttribute("value");
+      updatePipelineSteps(0);
 
       try {
         const createResp = await fetch("/jobs", {
@@ -1143,7 +1260,8 @@
           throw new Error(`Upload failed (HTTP ${putResp.status})`);
         }
 
-        statusText.textContent = "Enhancing with DeepFilterNet 3…";
+        statusText.textContent = "Filtering sub-85 Hz rumble & pre-leveling…";
+        updatePipelineSteps(5);
         const startResp = await fetch(`/jobs/${job.job_id}/start`, { method: "POST" });
         if (!startResp.ok) {
           const err = await startResp.json().catch(() => ({}));
@@ -1155,9 +1273,11 @@
           state.eventSource = es;
           es.onmessage = (ev) => {
             const data = JSON.parse(ev.data);
-            progressEl.value = data.progress ?? 0;
+            const pct = data.progress ?? 0;
+            progressEl.value = pct;
+            updatePipelineSteps(pct);
             if (data.status === "PROCESSING") {
-              statusText.textContent = `Enhancing audio… ${data.progress}%`;
+              statusText.textContent = stageLabelForProgress(pct);
             } else if (data.status === "COMPLETED") {
               es.close();
               state.eventSource = null;
@@ -1175,7 +1295,8 @@
           };
         });
 
-        statusText.textContent = "Decoding A/B buffers…";
+        statusText.textContent = "Decoding A/B waveform buffers…";
+        updatePipelineSteps(100);
         const finalResp = await fetch(`/jobs/${job.job_id}`);
         const finalJob = await finalResp.json();
         if (!finalJob.download_url) throw new Error("Missing download URL");
