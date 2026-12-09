@@ -162,6 +162,29 @@
       grid-template-rows: auto 1fr;
     }
 
+    /* Principle #17: Stage the focus — quiet secondary strips based on workflow stage */
+    .workbench[data-stage="idle"] .strength-bar {
+      opacity: 0.76;
+      background: var(--recess);
+      transition: opacity 0.18s ease-out, background-color 0.18s ease-out;
+    }
+
+    .workbench[data-stage="idle"] .strength-bar:hover,
+    .workbench[data-stage="idle"] .strength-bar:focus-within {
+      opacity: 1;
+      background: var(--surface);
+    }
+
+    .workbench[data-stage="ready"] .dropzone-stage {
+      opacity: 0.78;
+      transition: opacity 0.18s ease-out;
+    }
+
+    .workbench[data-stage="ready"] .dropzone-stage:hover,
+    .workbench[data-stage="ready"] .dropzone-stage:focus-within {
+      opacity: 1;
+    }
+
     /* Top utility bar */
     .topbar {
       display: flex;
@@ -277,11 +300,13 @@
       color: var(--muted);
     }
 
+    /* Principle #20: Fitts's law — comfortable >= 38-44px hit targets on sliders & buttons */
     input[type="range"] {
       width: 100%;
       margin: 0;
       cursor: pointer;
-      height: 22px;
+      height: 38px;
+      padding-block: 8px;
     }
 
     @supports not (accent-color: auto) {
@@ -347,7 +372,8 @@
       align-items: center;
       justify-content: space-between;
       text-align: left;
-      padding: 0.72rem 1rem;
+      min-height: 48px;
+      padding: 0.65rem 1rem;
       border-style: solid;
       background: var(--recess);
     }
@@ -506,24 +532,25 @@
       to { translate: 100cqi; }
     }
 
-    /* Tactile Neobrutalist Buttons (one authored mechanical press moment) */
+    /* Tactile Neobrutalist Buttons (one authored mechanical press moment, >= 44px Fitts target) */
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 0.45rem;
-      padding: 0.55rem 0.95rem;
+      gap: 0.5rem;
+      min-height: 44px;
+      padding: 0.6rem 1.1rem;
       border: 2px solid var(--rule);
       background: var(--surface);
       color: var(--ink);
       font-family: var(--font-display);
-      font-size: 0.88rem;
+      font-size: 0.9rem;
       font-weight: 700;
       letter-spacing: -0.01em;
       text-decoration: none;
       cursor: pointer;
       box-shadow: 3px 3px 0 var(--shadow);
-      transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+      transition: transform 0.1s ease-out, box-shadow 0.1s ease-out, background-color 0.14s ease-out;
     }
 
     .btn:hover {
@@ -546,8 +573,9 @@
     }
 
     .btn.compact-btn {
-      padding: 0.34rem 0.68rem;
-      font-size: 0.78rem;
+      min-height: 44px;
+      padding: 0.45rem 0.85rem;
+      font-size: 0.82rem;
       box-shadow: 2px 2px 0 var(--shadow);
     }
 
@@ -580,14 +608,15 @@
 
     .rocker button {
       border: 0;
-      padding: 0.5rem 1.05rem;
+      min-height: 44px;
+      padding: 0.55rem 1.2rem;
       font-family: var(--font-display);
-      font-size: 0.88rem;
+      font-size: 0.9rem;
       font-weight: 700;
       background: transparent;
       color: var(--muted);
       cursor: pointer;
-      transition: background-color 0.1s ease, color 0.1s ease;
+      transition: background-color 0.12s ease-out, color 0.12s ease-out;
     }
 
     .rocker button:first-child {
@@ -685,7 +714,7 @@
   </style>
 </head>
 <body>
-  <div class="workbench">
+  <div class="workbench" id="workbench" data-stage="idle">
     <header class="topbar">
       <div class="brand">
         <h1>Audio Cleanser</h1>
@@ -707,7 +736,7 @@
     </header>
 
     <main class="stage">
-      <section class="stage-block">
+      <section class="stage-block dropzone-stage">
         <label class="dropzone" id="dropzone">
           <input id="file-input" type="file" accept=".wav,.mp3,.m4a,.flac,.ogg,audio/*">
           <span class="drop-icon" aria-hidden="true">
@@ -783,6 +812,7 @@
   </div>
 
   <script>
+    const workbench = document.getElementById("workbench");
     const dropzone = document.getElementById("dropzone");
     const dropPrimary = document.getElementById("drop-primary");
     const fileInput = document.getElementById("file-input");
@@ -1079,6 +1109,7 @@
       }
 
       clearError();
+      workbench.dataset.stage = "processing";
       playerCard.hidden = true;
       statusCard.hidden = false;
       dropzone.classList.add("compact");
@@ -1189,9 +1220,11 @@
         progressEl.value = 100;
         statusCard.hidden = true;
         playerCard.hidden = false;
+        workbench.dataset.stage = "ready";
         setMode("enhanced");
         renderPlayerUI();
       } catch (err) {
+        workbench.dataset.stage = "idle";
         statusText.textContent = "Enhancement failed";
         setError(err instanceof Error ? err.message : String(err));
       }
