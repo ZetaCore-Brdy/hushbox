@@ -811,6 +811,22 @@
       border: 2px solid var(--rule);
       background: var(--recess);
       cursor: pointer;
+      transition: border-color 0.16s ease-out;
+    }
+
+    /* Principle #3: Change blindness — visible deck pulse on A/B mode flip */
+    @keyframes mode-flash {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.006); }
+      100% { transform: scale(1); }
+    }
+
+    .waveform-deck.is-mode-flashing {
+      animation: mode-flash 0.18s ease-out;
+    }
+
+    .waveform-deck.is-mode-flashing .deck-header {
+      background: var(--warn-bg);
     }
 
     .deck-header {
@@ -822,10 +838,66 @@
       font-family: var(--font-mono);
       font-size: 0.74rem;
       font-weight: 700;
+      transition: background-color 0.18s ease-out;
     }
 
     .deck-mode-label[data-mode="enhanced"] {
       color: var(--enh);
+    }
+
+    /* Principle #21 & #1: Peak-end completion badge & download confirmation pulse */
+    .cleansed-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.12rem 0.48rem;
+      border: 1.5px solid var(--enh);
+      background: var(--surface);
+      color: var(--enh);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    @keyframes confirm-pulse {
+      0% { transform: scale(1); }
+      35% { transform: scale(1.045); }
+      100% { transform: scale(1); }
+    }
+
+    .btn.is-confirmed {
+      background: var(--enh);
+      color: var(--enh-fg);
+      border-color: var(--rule);
+      animation: confirm-pulse 0.24s cubic-bezier(0.34, 1.45, 0.64, 1);
+    }
+
+    /* Principles #6 & #13: Staggered player rows + left-to-right clip-path waveform reveal */
+    @keyframes row-rise {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes wave-mask-wipe {
+      from { clip-path: inset(0 100% 0 0); opacity: 0.4; }
+      to { clip-path: inset(0 0 0 0); opacity: 1; }
+    }
+
+    .player.is-revealing > * {
+      animation: row-rise 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .player.is-revealing > *:nth-child(1) { animation-delay: 0ms; }
+    .player.is-revealing > *:nth-child(2) { animation-delay: 45ms; }
+    .player.is-revealing > *:nth-child(3) { animation-delay: 90ms; }
+    .player.is-revealing > *:nth-child(4) { animation-delay: 135ms; }
+
+    .player.is-revealing canvas {
+      animation: wave-mask-wipe 0.36s cubic-bezier(0.16, 1, 0.3, 1) 55ms both;
+    }
+
+    .player.is-revealing .cleansed-pill {
+      animation: confirm-pulse 0.3s cubic-bezier(0.34, 1.45, 0.64, 1) 180ms both;
     }
 
     canvas {
@@ -914,6 +986,21 @@
       opacity: 1;
       transform: scale(1) rotate(0deg);
       filter: blur(0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+      .icon-morph .icon-b,
+      .icon-morph.is-alt .icon-a {
+        filter: none;
+        transform: none;
+      }
     }
 
     [hidden] { display: none !important; }
@@ -1013,7 +1100,7 @@
           <div class="waveform-deck" id="waveform-wrap" title="Click anywhere on waveform to seek">
             <div class="deck-header">
               <span class="deck-mode-label" id="deck-mode-label" data-mode="enhanced">ENHANCED SIGNAL</span>
-              <span class="file-meta" id="loaded-badge"></span>
+              <span class="cleansed-pill" id="loaded-badge"></span>
             </div>
             <canvas id="waveform" width="640" height="132"></canvas>
           </div>
@@ -1059,6 +1146,7 @@
     const pipelineStepEls = Array.from(document.querySelectorAll("#pipeline-steps .pipeline-step"));
     const errorText = document.getElementById("error-text");
     const playerCard = document.getElementById("player-card");
+    const waveformWrap = document.getElementById("waveform-wrap");
     const abRocker = document.getElementById("ab-rocker");
     const btnRaw = document.getElementById("btn-raw");
     const btnEnh = document.getElementById("btn-enh");
@@ -1216,14 +1304,20 @@
       setGain(state.enhGain, enhTarget);
     }
 
-    function setMode(mode) {
+    function setMode(mode, flashDeck = true) {
       if (mode === "raw" && !state.rawBuffer) return;
+      const changed = state.mode !== mode;
       state.mode = mode;
       abRocker.dataset.active = mode;
       btnRaw.setAttribute("aria-pressed", String(mode === "raw"));
       btnEnh.setAttribute("aria-pressed", String(mode === "enhanced"));
       deckModeLabel.dataset.mode = mode;
       deckModeLabel.textContent = mode === "enhanced" ? "ENHANCED SIGNAL" : "RAW INPUT SIGNAL";
+      if (flashDeck && changed) {
+        waveformWrap.classList.remove("is-mode-flashing");
+        void waveformWrap.offsetWidth;
+        waveformWrap.classList.add("is-mode-flashing");
+      }
       applyModeGains(false);
       drawWaveform(currentPosition());
     }
@@ -1490,11 +1584,17 @@
 
         state.lastProcessedKey = String(activeStrength);
         loadedBadge.textContent = `CLEANSED · ${Math.round(activeStrength * 100)}%`;
+        downloadLink.classList.remove("is-confirmed");
+        downloadIconMorph.classList.remove("is-alt");
+        downloadLabel.textContent = "Download WAV";
         progressEl.value = 100;
         statusCard.hidden = true;
+        playerCard.classList.remove("is-revealing");
         playerCard.hidden = false;
+        void playerCard.offsetWidth;
+        playerCard.classList.add("is-revealing");
         workbench.dataset.stage = "ready";
-        setMode("enhanced");
+        setMode("enhanced", false);
         renderPlayerUI();
       } catch (err) {
         workbench.dataset.stage = "idle";
@@ -1543,6 +1643,21 @@
       e.preventDefault();
       dropzone.classList.remove("dragover");
       handleFile(e.dataTransfer?.files?.[0]);
+    });
+
+    let downloadConfirmTimer = null;
+    downloadLink.addEventListener("click", () => {
+      clearTimeout(downloadConfirmTimer);
+      downloadLink.classList.remove("is-confirmed");
+      void downloadLink.offsetWidth;
+      downloadLink.classList.add("is-confirmed");
+      downloadIconMorph.classList.add("is-alt");
+      downloadLabel.textContent = "Saved WAV";
+      downloadConfirmTimer = setTimeout(() => {
+        downloadLink.classList.remove("is-confirmed");
+        downloadIconMorph.classList.remove("is-alt");
+        downloadLabel.textContent = "Download WAV";
+      }, 1500);
     });
 
     btnRaw.addEventListener("click", () => setMode("raw"));
